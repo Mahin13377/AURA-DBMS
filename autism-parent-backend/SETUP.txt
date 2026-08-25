@@ -1,0 +1,36 @@
+P:S: This is only for Mahin. Others need to adjust their on setup accoding to where oracle is installed!!!!!
+
+This folder has been adjusted for:
+- Oracle Database 11g XE
+- Oracle client path:
+  E:\Oracle\app\oracle\product\11.2.0\server\bin
+- node-oracledb 6.10.0 Thick mode
+- React frontend on http://localhost:5173
+- Backend on http://localhost:5000
+
+IMPORTANT:
+The old node_modules and package-lock.json were intentionally removed because they used oracledb 7.0.1.
+
+1. Open CMD in this folder.
+2. Run:
+   npm install
+
+3. Test Oracle:
+   npm run db:test
+
+Expected:
+   Oracle Client loaded from: E:\Oracle\app\oracle\product\11.2.0\server\bin
+   Database connected successfully!
+   Connected User:
+
+4. Start backend:
+   npm start
+
+5. Test in browser:
+   http://localhost:5000/
+   http://localhost:5000/api/db-test
+   http://localhost:5000/api/organisations
+
+If login fails, edit .env and set DB_USER / DB_PASSWORD to the Oracle user that owns your AURA tables.
+
+If Node reports a missing Microsoft Visual C++ runtime DLL, reinstall the supported Microsoft Visual C++ Redistributable before retrying.

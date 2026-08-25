@@ -1,0 +1,70 @@
+AURA Employee Portal - Review
+
+What was added
+- Employee Portal login modal from the existing AURA landing page.
+- Login is validated against Oracle APP_USER + EMPLOYEE.
+- Role is detected automatically from HR_ADMIN or SERVICE_PROVIDER.
+- HR Admin dashboard uses live Oracle counts and organisation data.
+- Service Provider dashboard uses live Oracle assignments and schedule data.
+
+
+
+Run order
+1. Start Oracle XE.
+2. In autism-parent-backend:
+   npm start
+3. In autism-parent-frontend (a separate terminal):
+   npm run dev
+4. Open http://localhost:5173
+5. Click Employee Portal.
+
+Seeded login examples from insert.sql
+HR Admin:
+  Email: tanvir.hossain@gmail.com
+  Password: T@8mK4#pL
+
+
+| Organization                        | Email                      | Password    |
+| ----------------------------------- | -------------------------- | ----------- |
+| Hope Autism Center                  | `tanvir.hossain@gmail.com` | `T@8mK4#pL` |
+| Chattogram Child Development Center | `sabrina.islam@gmail.com`  | `S#5qR9@vN` |
+| Rajshahi Special Care Foundation    | `faisal.ahmed@gmail.com`   | `F@7xP2!kM` |
+| Khulna Inclusive Learning Center    | `ayesha.rahman@gmail.com`  | `Q7@mK2#x`  |
+| Sylhet Child Support Center         | `sanjida.akter@gmail.com`  | `T9@wL5#n`  |
+
+| Organization                        | Service Provider | Email                  | Password    |
+| ----------------------------------- | ---------------- | ---------------------- | ----------- |
+| Hope Autism Center                  | Nadia Sultana    | `nadia6284@gmail.com`  | `N@4dS7#pL` |
+| Chattogram Child Development Center | Samia Islam      | `samia4068@gmail.com`  | `S#4mI8@vT` |
+| Rajshahi Special Care Foundation    | Rashed Kabir     | `rashed5179@gmail.com` | `R@8sK2#nM` |
+| Khulna Inclusive Learning Center    | Mahmud Hasan     | `mahmud7395@gmail.com` | `M#8hH3@qR` |
+| Sylhet Child Support Center         | Tania Akter      | `tania8406@gmail.com`  | `T@5nA9#vK` |
+
+
+| HR capability                        |         High         |        Medium        | Low |
+| ------------------------------------ | :------------------: | :------------------: | :-: |
+| View HR data                         |           Yes          |           Yes      |  Yes |
+| Add/Edit Service Provider            |           Yes          |           Yes      |  No  |
+| Add/Edit HR Administrator            |           Yes          |           No       |  No  |
+| Deactivate/Reactivate Provider       |           Yes          |           Yes      |  No  |
+| Deactivate/Reactivate HR Admin       |           Yes          |           No       |  No  |
+| Permanently delete employee/provider |           Yes          |           No       |  No  |
+| Manage assignments                   |           Yes          |           Yes      |  No  |
+| Manage schedules                     |           Yes          |           Yes      |  No  |
+| Create/Edit services                 |           Yes          |           No       |  No  |
+| Edit organisation                    |           Yes          |           No       |  No  |
+| Deactivate/Reactivate parents        |           Yes          |           Yes      |  No  |
+| Permanently delete parents           |           Yes          |           No       |  No  |
+| Referral changes                     | Only if `Authorized` | Only if `Authorized` |  No  |
+
+
+ONE-COMMAND START
+-----------------
+From the parent project root, run:
+  npm run dev
+
+This starts both:
+  Backend  -> http://localhost:5000
+  Frontend -> http://localhost:5173
+
+Keep Oracle XE running before starting the project. Press Ctrl+C to stop both.

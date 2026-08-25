@@ -1,0 +1,9 @@
+{
+  "name": "aura-unified-project",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Autism Unified Resource Access - frontend and backend launcher",
+  "scripts": {
+    "dev": "node dev.js"
+  }
+}

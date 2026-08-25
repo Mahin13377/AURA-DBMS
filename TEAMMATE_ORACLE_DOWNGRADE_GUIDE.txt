@@ -1,0 +1,223 @@
+AURA PROJECT — TEAMMATE ORACLE SETUP / DOWNGRADE GUIDE
+====================================================
+
+Why this is needed
+------------------
+This project is using:
+
+- Oracle Database 11g XE 11.2.0.2
+- node-oracledb 6.10.0
+- Oracle 11.2 Client / Thick mode
+
+If your backend currently has node-oracledb 7.0.1, please downgrade it to 6.10.0 so both team members use the same setup.
+
+IMPORTANT:
+Do NOT change the SQL tables or rerun insert.sql just for this downgrade.
+Do NOT use another person's database password or Oracle path. Keep your own local Oracle credentials/path in .env.
+
+
+====================================================
+OPTION A — IF YOU ARE USING THE PROJECT ZIP I SENT
+====================================================
+
+1. Extract the project ZIP to a NEW folder.
+
+2. Open Command Prompt / VS Code Command Prompt.
+
+3. Go to the backend folder.
+
+Example:
+
+cd path\to\project\parent\autism-parent-backend
+
+4. Check the package version:
+
+npm list oracledb
+
+The project should be configured for:
+
+oracledb@6.10.0
+
+5. For the cleanest installation, delete the backend node_modules folder:
+
+rmdir /s /q node_modules
+
+If Windows says the folder does not exist, that is fine.
+
+6. Install exactly the versions saved in package-lock.json:
+
+npm ci
+
+7. Check again:
+
+npm list oracledb
+
+Expected result:
+
+oracledb@6.10.0
+
+
+====================================================
+OPTION B — IF YOUR CURRENT PROJECT STILL HAS 7.0.1
+====================================================
+
+Open Command Prompt inside:
+
+parent\autism-parent-backend
+
+Then run:
+
+npm uninstall oracledb
+npm install oracledb@6.10.0 --save-exact
+
+Now verify:
+
+npm list oracledb
+
+Expected:
+
+oracledb@6.10.0
+
+
+====================================================
+CHECK package.json
+====================================================
+
+Inside:
+
+parent\autism-parent-backend\package.json
+
+the dependency should be:
+
+"oracledb": "6.10.0"
+
+NOT:
+
+"oracledb": "7.0.1"
+
+
+====================================================
+CHECK YOUR .env FILE
+====================================================
+
+Use YOUR OWN Oracle username, password and Oracle Client path.
+
+Example structure:
+
+DB_USER=YOUR_ORACLE_USERNAME
+DB_PASSWORD=YOUR_ORACLE_PASSWORD
+DB_CONNECT_STRING=localhost:1521/XE
+PORT=5000
+ORACLE_CLIENT_LIB_DIR=YOUR_ORACLE_11G_CLIENT_BIN_PATH
+
+If Oracle 11g XE was installed in the default/your own location, ORACLE_CLIENT_LIB_DIR should point to the folder that contains oci.dll.
+
+Example only:
+
+E:\Oracle\app\oracle\product\11.2.0\server\bin
+
+Your path may be different.
+
+DO NOT copy another team member's database password just because it exists in their .env.
+
+
+====================================================
+VERIFY YOUR ORACLE DATABASE VERSION
+====================================================
+
+Open SQL*Plus and connect to your own schema.
+
+Then run:
+
+SELECT banner FROM v$version;
+
+For the same environment as this project, you should see something similar to:
+
+Oracle Database 11g Express Edition Release 11.2.0.2.0 - 64bit Production
+
+
+====================================================
+TEST THE BACKEND DATABASE CONNECTION
+====================================================
+
+Inside:
+
+parent\autism-parent-backend
+
+run:
+
+npm run db:test
+
+If the project does not have that npm script, use:
+
+node db-test.js
+
+The connection should succeed without a DPI/Oracle Client error.
+
+
+====================================================
+RUN THE FULL PROJECT
+====================================================
+
+After the database test works, go to the main parent project folder:
+
+cd ..
+
+Then run:
+
+npm run dev
+
+This should start the backend and frontend.
+
+
+====================================================
+IF YOU GET AN ERROR
+====================================================
+
+1. ORA-01017: invalid username/password
+   -> Your DB_USER or DB_PASSWORD is wrong.
+   -> Use your own Oracle schema credentials.
+
+2. DPI-1047 / Cannot locate Oracle Client
+   -> ORACLE_CLIENT_LIB_DIR is wrong.
+   -> Make sure it points to your Oracle 11.2 client folder containing oci.dll.
+
+3. npm list oracledb still shows 7.0.1
+   -> Delete backend node_modules and run:
+
+      npm install oracledb@6.10.0 --save-exact
+
+4. Project works on one PC but not the other
+   -> Compare:
+      - Oracle Database version
+      - node-oracledb version
+      - ORACLE_CLIENT_LIB_DIR
+      - Node.js architecture (x64)
+      - DB credentials
+
+The code can be shared, but each PC can have its own .env values.
+
+
+====================================================
+FINAL TARGET
+====================================================
+
+Both team members should have:
+
+Oracle Database:       11g XE 11.2.0.2
+node-oracledb:         6.10.0
+Driver mode:           Thick
+Oracle Client:         11.2
+DB connect string:     localhost:1521/XE
+
+After setup, verify with:
+
+npm list oracledb
+
+It must show:
+
+oracledb@6.10.0
+
+====================================================
+END
+====================================================
