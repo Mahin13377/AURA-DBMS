@@ -24,7 +24,7 @@ HR Admin:
 
 
 | Organization                        | Email                      | Password    |
-| ----------------------------------- | -------------------------- | ----------- |
+|                                     |                            |             |
 | Hope Autism Center                  | `tanvir.hossain@gmail.com` | `T@8mK4#pL` |
 | Chattogram Child Development Center | `sabrina.islam@gmail.com`  | `S#5qR9@vN` |
 | Rajshahi Special Care Foundation    | `faisal.ahmed@gmail.com`   | `F@7xP2!kM` |
