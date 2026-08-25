@@ -50,21 +50,31 @@ HR Admin:
 
 
 
-| HR capability                        |         High           |        Medium      | Low |
-|                                      |                        |                    |      |
-| View HR data                         |           Yes          |           Yes      |  Yes |
-| Add/Edit Service Provider            |           Yes          |           Yes      |  No  |
-| Add/Edit HR Administrator            |           Yes          |           No       |  No  |
-| Deactivate/Reactivate Provider       |           Yes          |           Yes      |  No  |
-| Deactivate/Reactivate HR Admin       |           Yes          |           No       |  No  |
-| Permanently delete employee/provider |           Yes          |           No       |  No  |
-| Manage assignments                   |           Yes          |           Yes      |  No  |
-| Manage schedules                     |           Yes          |           Yes      |  No  |
-| Create/Edit services                 |           Yes          |           No       |  No  |
-| Edit organisation                    |           Yes          |           No       |  No  |
-| Deactivate/Reactivate parents        |           Yes          |           Yes      |  No  |
-| Permanently delete parents           |           Yes          |           No       |  No  |
-| Referral changes                     | Only if `Authorized` | Only if `Authorized` |  No  |
+
+| HR capability                          |         High         |        Medium        | Low |
+|                                        |                      |                      |     |
+| View HR portal data                    |          Yes         |          Yes         | Yes |
+| View parents, children and employees   |          Yes         |          Yes         | Yes |
+| Add/Edit Service Provider              |          Yes         |          Yes         |  No |
+| Add/Edit HR Administrator              |          Yes         |          No          |  No |
+| Change HR permission level             |          Yes         |          No          |  No |
+| Deactivate/Reactivate Service Provider |          Yes         |          Yes         |  No |
+| Deactivate/Reactivate HR Administrator |          Yes         |          No          |  No |
+| Permanently delete employee/provider   |          Yes         |          No          |  No |
+| Manage provider assignments            |          Yes         |          Yes         |  No |
+| Manage provider schedules              |          Yes         |          Yes         |  No |
+| Create/Edit organisation services      |          Yes         |          No          |  No |
+| Edit organisation information          |          Yes         |          No          |  No |
+| Manage organisation facilities         |          Yes         |          No          |  No |
+| Deactivate/Reactivate parent accounts  |          Yes         |          Yes         |  No |
+| Permanently delete parent accounts     |          Yes         |          No          |  No |
+| Change child account status            |          Yes         |          Yes         |  No |
+| Update child medical assessment        |          Yes         |          Yes         |  No |
+| Create/Edit payment records            |          Yes         |          Yes         |  No |
+| Confirm employee-recorded payments     |          Yes         |          Yes         |  No |
+| Manage referral records                | Only if `Authorized` | Only if `Authorized` |  No |
+
+
 
 
 ONE-COMMAND START
