@@ -1,0 +1,103 @@
+AURA DBMS API
+
+
+
+ROUTE MOUNTING (server.js)
+
+app.use(cors({ origin: “http://localhost:5173” }));
+app.use(express.json());
+
+// Keep server.js focused on application setup. Feature routes live in
+routes/. registerPublicRoutes(app); registerEmployeeRoutes(app);
+registerProviderRoutes(app); registerHrRoutes(app);
+registerParentRoutes(app);
+
+app.listen(PORT, ()
+
+FILE: routes/employeeRoutes.js
+
+No standard router definitions detected.
+
+FILE: routes/publicRoutes.js
+
+No standard router definitions detected.
+
+FILE: routes/hrRoutes.js
+
+No standard router definitions detected.
+
+FILE: routes/providerRoutes.js
+
+No standard router definitions detected.
+
+FILE: routes/parentRoutes.js
+
+No standard router definitions detected.
+
+FRONTEND API USAGE SEARCH
+
+FILE: utils/parentApi.js const response = await
+fetch(${API_BASE}${path}, { return request(/api/services${suffix})
+return request(‘/api/parents/register’, { return
+request(‘/api/parents/login’, { return
+request(/api/parents/${parentId}/portal) return
+request(/api/parents/${parentId}/notifications) return
+request(/api/parents/${parentId}/profile, { return
+request(/api/parents/${parentId}/children, { return
+request(/api/parents/${parentId}/children/${childId}, { return
+request(/api/parents/${parentId}/enrollments, { return
+request(/api/parents/${parentId}/enrollments/${recordId}/cancel, {
+return request(/api/parents/${parentId}/payments/${paymentId}/pay, {
+return request(/api/parents/${parentId}/referrals/${referralId}, {
+return request(/api/parents/${parentId}/emergency-contacts, { return
+request(/api/parents/${parentId}/emergency-contacts/${encodeURIComponent(oldContact)},
+{ return
+request(/api/parents/${parentId}/emergency-contacts/${encodeURIComponent(contact)},
+{ return request(/api/parents/${parentId}/password, {
+
+FILE: utils/employeeApi.js const response = await
+fetch(${API_BASE}${path}, { return request(‘/api/employees/login’, {
+return request(/api/hr/${employeeId}/dashboard) return
+request(/api/providers/${employeeId}/dashboard) return
+request(/api/providers/${employeeId}/children) return
+request(/api/hr/${hrId}/notifications) return
+request(/api/providers/${employeeId}/notifications) return
+request(/api/providers/${employeeId}/assignments/${assignmentId}/respond,
+{ return request(/api/providers/${employeeId}/attendance) return
+request(/api/providers/${employeeId}/attendance, { return
+request(/api/providers/${employeeId}/attendance, { return
+request(/api/providers/${employeeId}/progress) return
+request(/api/providers/${employeeId}/progress/${recordId}, { return
+request(/api/providers/${employeeId}/schedule) return
+request(/api/employees/${employeeId}/profile) return
+request(/api/employees/${employeeId}/profile, { return
+request(/api/hr/${hrId}/employees) return
+request(/api/hr/${hrId}/employees, { return
+request(/api/hr/${hrId}/employees/${employeeId}, { return
+request(/api/hr/${hrId}/employees/${employeeId}/status, { return
+request(/api/hr/${hrId}/employees/${employeeId}, { return
+request(/api/hr/${hrId}/providers) return
+request(/api/hr/${hrId}/services) return
+request(/api/hr/${hrId}/services, { return
+request(/api/hr/${hrId}/services/${serviceId}, { return
+request(/api/hr/${hrId}/assignments) return
+request(/api/hr/${hrId}/assignments, { return
+request(/api/hr/${hrId}/assignments/${assignmentId}, { return
+request(/api/hr/${hrId}/referrals) return
+request(/api/hr/${hrId}/referrals, { return
+request(/api/hr/${hrId}/referrals/${referralId}, { return
+request(/api/hr/${hrId}/schedules) return
+request(/api/hr/${hrId}/schedules, { return
+request(/api/hr/${hrId}/schedules/${scheduleId}, { return
+request(/api/hr/${hrId}/organisation) return
+request(/api/hr/${hrId}/organisation, { return
+request(/api/hr/${hrId}/parents) return
+request(/api/hr/${hrId}/parents/${parentId}) return
+request(/api/hr/${hrId}/parents/${parentId}/status, { return
+request(/api/hr/${hrId}/parents/${parentId}, { return
+request(/api/hr/${hrId}/parents/${parentId}/children/${childId}/status,
+{ return request(/api/hr/${hrId}/parents/${parentId}/payments, { return
+request(/api/hr/${hrId}/payments/${paymentId}, { return
+request(/api/hr/${hrId}/organisation/facilities, { return
+request(/api/hr/${hrId}/organisation/facilities/${facilityId}, { return
+request(/api/hr/${hrId}/organisation/facilities/${facilityId}, {
