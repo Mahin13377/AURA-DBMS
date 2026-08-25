@@ -18,13 +18,7 @@ function safeText(value, fallback = '—') {
   return value == null || value === '' ? fallback : value
 }
 
-function todayText() {
-  const now = new Date()
-  const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000)
-  return local.toISOString().slice(0, 10)
-}
-
-const blankPayment = { amount: '', method: 'Cash', status: 'Pending', paymentDate: todayText() }
+const blankPayment = { amount: '', method: '', status: 'Pending', paymentDate: '' }
 
 export default function HrParents() {
   const session = getEmployeeSession()
@@ -179,7 +173,7 @@ export default function HrParents() {
   const startCharge = (row) => {
     setPaymentEdit(null)
     setChargeRecord(row)
-    setChargeForm({ ...blankPayment, amount: row.FEE == null ? '' : String(row.FEE), paymentDate: todayText() })
+    setChargeForm({ ...blankPayment, amount: row.FEE == null ? '' : String(row.FEE) })
     setError('')
     setMessage('')
   }
@@ -194,9 +188,6 @@ export default function HrParents() {
       const result = await createHrPayment(session.employeeId, details.parent.USER_ID, {
         recordId: chargeRecord.RECORD_ID,
         amount: Number(chargeForm.amount),
-        method: chargeForm.method,
-        status: chargeForm.status,
-        paymentDate: chargeForm.paymentDate || null,
       })
       setMessage(result.message)
       setChargeRecord(null)
@@ -213,7 +204,7 @@ export default function HrParents() {
     setPaymentEdit(payment)
     setPaymentForm({
       amount: payment.AMOUNT == null ? '' : String(payment.AMOUNT),
-      method: payment.METHOD || 'Cash',
+      method: payment.METHOD || '',
       status: payment.STATUS || 'Pending',
       paymentDate: payment.PAYMENT_DATE || '',
     })
@@ -361,9 +352,7 @@ export default function HrParents() {
             {chargeRecord && <form className="payment-management-form" onSubmit={saveCharge}>
               <div className="payment-form-heading"><div><strong>Create charge</strong><small>Record #{chargeRecord.RECORD_ID} · {chargeRecord.SERVICE_NAME}</small></div><button className="icon-close-button" type="button" onClick={() => setChargeRecord(null)}><X size={16} /></button></div>
               <label><span>Amount *</span><input type="number" min="0.01" step="0.01" value={chargeForm.amount} onChange={(e) => setChargeForm({ ...chargeForm, amount: e.target.value })} required /></label>
-              <label><span>Method</span><select value={chargeForm.method} onChange={(e) => setChargeForm({ ...chargeForm, method: e.target.value })}><option>Cash</option><option>Mobile Banking</option><option>Bank Transfer</option><option>Card</option></select></label>
-              <label><span>Status</span><select value={chargeForm.status} onChange={(e) => setChargeForm({ ...chargeForm, status: e.target.value })}><option>Pending</option><option>Paid</option></select></label>
-              <label><span>Payment date</span><input type="date" value={chargeForm.paymentDate} onChange={(e) => setChargeForm({ ...chargeForm, paymentDate: e.target.value })} /></label>
+              <p className="field-help">The new charge is always Pending. After payment is received, edit the payment to record its method/date and mark it Paid.</p>
               <button className="attendance-save-button" disabled={paymentSaving}><DollarSign size={15} /> {paymentSaving ? 'Saving…' : 'Create charge'}</button>
             </form>}
           </div>
@@ -378,7 +367,7 @@ export default function HrParents() {
             {paymentEdit && <form className="payment-management-form" onSubmit={savePayment}>
               <div className="payment-form-heading"><div><strong>Edit payment #{paymentEdit.PAYMENT_ID}</strong><small>{paymentEdit.SERVICE_NAME}</small></div><button className="icon-close-button" type="button" onClick={() => setPaymentEdit(null)}><X size={16} /></button></div>
               <label><span>Amount *</span><input type="number" min="0.01" step="0.01" value={paymentForm.amount} onChange={(e) => setPaymentForm({ ...paymentForm, amount: e.target.value })} required /></label>
-              <label><span>Method</span><select value={paymentForm.method} onChange={(e) => setPaymentForm({ ...paymentForm, method: e.target.value })}><option>Cash</option><option>Mobile Banking</option><option>Bank Transfer</option><option>Card</option></select></label>
+              <label><span>Payment method {paymentForm.status === 'Paid' ? '*' : ''}</span><select required={paymentForm.status === 'Paid'} value={paymentForm.method} onChange={(e) => setPaymentForm({ ...paymentForm, method: e.target.value })}><option value="">Select payment method</option><option>Cash</option><option>Mobile Banking</option><option>Bank Transfer</option><option>Card</option></select></label>
               <label><span>Status</span><select value={paymentForm.status} onChange={(e) => setPaymentForm({ ...paymentForm, status: e.target.value })}><option>Pending</option><option>Paid</option><option>Refund Requested</option><option>Refunded</option><option>Cancelled</option></select></label>
               <label><span>Payment date</span><input type="date" value={paymentForm.paymentDate} onChange={(e) => setPaymentForm({ ...paymentForm, paymentDate: e.target.value })} /></label>
               <button className="attendance-save-button" disabled={paymentSaving}><Save size={15} /> {paymentSaving ? 'Saving…' : 'Save payment'}</button>

@@ -79,13 +79,6 @@ export function cancelParentEnrollment(parentId, recordId) {
   })
 }
 
-export function payParentPayment(parentId, paymentId, method) {
-  return request(`/api/parents/${parentId}/payments/${paymentId}/pay`, {
-    method: 'PUT',
-    body: JSON.stringify({ method }),
-  })
-}
-
 export function respondToReferral(parentId, referralId, action) {
   return request(`/api/parents/${parentId}/referrals/${referralId}`, {
     method: 'PUT',
@@ -119,4 +112,3 @@ export function changeParentPassword(parentId, password) {
     body: JSON.stringify({ password }),
   })
 }
-

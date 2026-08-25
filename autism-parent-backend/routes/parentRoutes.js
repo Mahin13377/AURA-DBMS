@@ -315,10 +315,10 @@ app.get("/api/parents/:parentId/notifications", async (req, res) => {
                     ...base,
                     id: `parent-payment-${paymentId || recordId}-pending`,
                     type: "PAYMENT_DUE",
-                    title: "Provider accepted - payment due",
+                    title: "Payment confirmation pending",
                     message: amount != null
-                        ? `${providerName} accepted ${childName}'s ${serviceName}. A payment of ৳${amount.toLocaleString("en-BD")} is now due.`
-                        : `${providerName} accepted ${childName}'s ${serviceName}. Payment is now due.`,
+                        ? `${providerName} accepted ${childName}'s ${serviceName}. The ৳${amount.toLocaleString("en-BD")} charge will be confirmed by an employee after payment is received.`
+                        : `${providerName} accepted ${childName}'s ${serviceName}. An employee will confirm the payment method and status after payment is received.`,
                     target: "/payments"
                 };
             }
@@ -1062,73 +1062,6 @@ app.put("/api/parents/:parentId/enrollments/:recordId/cancel", async (req, res) 
     }
 });
 
-
-app.put("/api/parents/:parentId/payments/:paymentId/pay", async (req, res) => {
-    const parentId = Number(req.params.parentId);
-    const paymentId = Number(req.params.paymentId);
-    const methodInput = parentText(req.body?.method, 30);
-    const methodMap = {
-        "MOBILE BANKING": "Mobile Banking",
-        "BANK TRANSFER": "Bank Transfer",
-        "CASH": "Cash"
-    };
-    const method = methodMap[methodInput.toUpperCase()];
-    if (![parentId, paymentId].every(Number.isFinite)) return res.status(400).json({ error: "Invalid parent or payment id." });
-    if (!method) return res.status(400).json({ error: "Choose Mobile Banking, Bank Transfer or Cash." });
-
-    let connection;
-    try {
-        connection = await getConnection();
-        const owned = await connection.execute(
-            `SELECT p.PAYMENT_ID, p.STATUS, py.RECORD_ID
-               FROM PAYMENT p
-               JOIN PAYS py ON py.PAYMENT_ID = p.PAYMENT_ID
-              WHERE p.PAYMENT_ID = :paymentId
-                AND py.PARENT_ID = :parentId`,
-            { paymentId, parentId },
-            { outFormat: oracledb.OUT_FORMAT_OBJECT }
-        );
-        if (!owned.rows.length) return res.status(404).json({ error: "Payment record not found." });
-        const currentPaymentStatus = String(owned.rows[0].STATUS || "Pending").toUpperCase();
-        if (currentPaymentStatus === "PAID") {
-            return res.status(409).json({ error: "This payment is already marked as paid." });
-        }
-        if (currentPaymentStatus !== "PENDING") {
-            return res.status(409).json({ error: `This ${String(owned.rows[0].STATUS || "closed").toLowerCase()} payment cannot be paid.` });
-        }
-
-        const recordId = Number(owned.rows[0].RECORD_ID);
-        const acceptedAssignment = await connection.execute(
-            `SELECT COUNT(*) AS C
-               FROM SERVICE_ASSIGNMENT
-              WHERE RECORD_ID = :recordId
-                AND UPPER(NVL(STATUS, 'Pending')) = 'ACTIVE'`,
-            { recordId },
-            { outFormat: oracledb.OUT_FORMAT_OBJECT }
-        );
-        if (Number(acceptedAssignment.rows[0].C || 0) === 0) {
-            return res.status(409).json({ error: "The assigned service provider must accept this service before payment can be completed." });
-        }
-
-        await connection.execute(
-            `UPDATE PAYMENT
-                SET STATUS = 'Paid', METHOD = :method, PAYMENT_DATE = SYSDATE
-              WHERE PAYMENT_ID = :paymentId`,
-            { method, paymentId }
-        );
-        await connection.execute(
-            `UPDATE CHILD_SERVICE_RECORD SET STATUS = 'Active' WHERE RECORD_ID = :recordId`,
-            { recordId }
-        );
-        await connection.commit();
-        res.json({ message: "Payment recorded successfully. The service is now active.", status: "Paid" });
-    } catch (err) {
-        if (connection) await connection.rollback();
-        sendWriteError(res, err, "Failed to record payment.");
-    } finally {
-        if (connection) await connection.close();
-    }
-});
 
 app.put("/api/parents/:parentId/referrals/:referralId", async (req, res) => {
     const parentId = Number(req.params.parentId);

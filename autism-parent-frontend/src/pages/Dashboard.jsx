@@ -50,7 +50,7 @@ export default function Dashboard() {
         <StatCard icon={<BellRing size={20} />} label="Pending Requests" value={pendingRequestCount} helper={pendingRequestCount ? 'Waiting in the service workflow' : 'No request waiting'} tone="amber" />
         <StatCard icon={<FileCheck2 size={20} />} label="Attendance" value={`${attendanceRate}%`} helper={attendance.length ? `${present} of ${attendance.length} sessions present` : 'No attendance records yet'} tone="green" />
         <StatCard icon={<HeartPulse size={20} />} label="Progress" value={progressLabel} helper="Latest recorded progress level" tone="purple" />
-        <StatCard icon={<CreditCard size={20} />} label="Pending Payment" value={`৳ ${pending}`} helper={pending ? 'Action required' : 'No pending payment'} tone="amber" />
+        <StatCard icon={<CreditCard size={20} />} label="Pending Payment" value={`৳ ${pending}`} helper={pending ? 'Awaiting employee confirmation' : 'No pending payment'} tone="amber" />
       </section>
 
       <section className="dashboard-grid">

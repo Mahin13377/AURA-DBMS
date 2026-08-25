@@ -31,9 +31,18 @@ export default function FindServices() {
   }, [primaryChild?.childId, selectedChildId])
 
   const selectedChild = children.find((child) => Number(child.childId) === Number(selectedChildId)) || primaryChild
-  const enrolledIds = useMemo(() => new Set(enrollments
-    .filter((item) => Number(item.childId) === Number(selectedChild?.childId) && ['pending', 'active'].includes(String(item.status || '').toLowerCase()))
-    .map((item) => Number(item.serviceId))), [enrollments, selectedChild?.childId])
+  const enrollmentStatusByServiceId = useMemo(() => {
+    const statusByService = new Map()
+    enrollments
+      .filter((item) => Number(item.childId) === Number(selectedChild?.childId))
+      .forEach((item) => {
+        const serviceId = Number(item.serviceId)
+        const status = String(item.status || '').toUpperCase()
+        if (status === 'ACTIVE') statusByService.set(serviceId, 'ACTIVE')
+        else if (status === 'PENDING' && statusByService.get(serviceId) !== 'ACTIVE') statusByService.set(serviceId, 'PENDING')
+      })
+    return statusByService
+  }, [enrollments, selectedChild?.childId])
 
   const loadServices = async () => {
     try {
@@ -126,7 +135,10 @@ export default function FindServices() {
 
       <div className="service-card-grid">
         {!loading && filtered.map((service) => {
-          const requested = enrolledIds.has(Number(service.id))
+          const enrollmentStatus = enrollmentStatusByServiceId.get(Number(service.id))
+          const alreadyEnrolled = enrollmentStatus === 'ACTIVE'
+          const requested = enrollmentStatus === 'PENDING'
+          const unavailable = alreadyEnrolled || requested
           const working = workingId === service.id
           return (
             <article className="service-card" key={service.id}>
@@ -152,8 +164,8 @@ export default function FindServices() {
                 <div><small>Capacity</small><strong>{service.capacity ?? 'Contact center'}</strong></div>
                 <div><small>Available slots</small><strong>{service.available ?? 'Contact center'}</strong></div>
                 <div><small>Fee / session</small><strong>{service.fee == null ? 'Contact center' : `৳ ${service.fee}`}</strong></div>
-                <button className={`btn ${requested ? 'btn-soft' : 'btn-primary'}`} disabled={requested || working || !selectedChild || service.available === 0} onClick={() => enroll(service)}>
-                  {requested ? <><Check size={16} /> Requested</> : working ? 'Requesting...' : !selectedChild ? 'Register child first' : service.available === 0 ? 'Full' : 'Enroll'}
+                <button className={`btn ${unavailable ? 'btn-soft' : 'btn-primary'}`} disabled={unavailable || working || !selectedChild || service.available === 0} onClick={() => enroll(service)}>
+                  {alreadyEnrolled ? <><Check size={16} /> Already Enrolled</> : requested ? <><Check size={16} /> Requested</> : working ? 'Requesting...' : !selectedChild ? 'Register child first' : service.available === 0 ? 'Full' : 'Enroll'}
                 </button>
               </div>
             </article>

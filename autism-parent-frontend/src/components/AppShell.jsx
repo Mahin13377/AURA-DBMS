@@ -110,7 +110,7 @@ export default function AppShell() {
     }
   }, [parentId])
 
-  const actionRequired = useMemo(
+  const pendingPayments = useMemo(
     () => notificationData.notifications.filter((item) => item.type === 'PAYMENT_DUE'),
     [notificationData.notifications]
   )
@@ -125,9 +125,8 @@ export default function AppShell() {
     return recentNotifications.filter((item) => !read.has(item.id))
   }, [recentNotifications, readIds])
 
-  // Action-required items stay visible until their real database status changes.
-  // Opening them does not clear the bell or the persistent banner.
-  const attentionCount = actionRequired.length + unreadRecentNotifications.length
+  // Pending payment records stay visible until an employee confirms them.
+  const attentionCount = pendingPayments.length + unreadRecentNotifications.length
 
   const markNotificationRead = (id) => {
     if (!id || readIds.includes(id)) return
@@ -146,8 +145,7 @@ export default function AppShell() {
   }
 
   const openNotification = (item) => {
-    // Informational updates can be marked read. Action-required items remain
-    // persistent until the backend no longer reports the pending payment.
+    // Payment status remains visible until an employee updates the database.
     if (item?.type !== 'PAYMENT_DUE') markNotificationRead(item.id)
     setNotificationOpen(false)
     navigate(item.target || '/enrollments')
@@ -218,24 +216,24 @@ export default function AppShell() {
                   <div className="employee-notification-head parent-notification-head">
                     <div>
                       <strong>Notifications</strong>
-                      <span>{actionRequired.length} action required · {unreadRecentNotifications.length} unread update{unreadRecentNotifications.length === 1 ? '' : 's'}</span>
+                      <span>{pendingPayments.length} payment pending · {unreadRecentNotifications.length} unread update{unreadRecentNotifications.length === 1 ? '' : 's'}</span>
                     </div>
                     {unreadRecentNotifications.length > 0 && (
                       <button type="button" className="parent-mark-read-button" onClick={markAllRead}>Mark updates read</button>
                     )}
                   </div>
 
-                  {actionRequired.length > 0 && (
+                  {pendingPayments.length > 0 && (
                     <>
-                      <div className="notification-section-label action">ACTION REQUIRED</div>
-                      {actionRequired.slice(0, 4).map((item) => (
+                      <div className="notification-section-label action">PAYMENT STATUS</div>
+                      {pendingPayments.slice(0, 4).map((item) => (
                         <div className="employee-notification-item parent-notification-item notification-task-item notification-action-item" key={item.id}>
                           <button className="notification-task-main" type="button" onClick={() => openNotification(item)}>
                             <strong>{item.title}</strong>
                             <span>{item.message}</span>
                           </button>
                           <div className="notification-task-actions">
-                            <button type="button" onClick={() => openNotification(item)}>Pay now</button>
+                            <button type="button" onClick={() => openNotification(item)}>View details</button>
                           </div>
                         </div>
                       ))}
@@ -275,13 +273,13 @@ export default function AppShell() {
           </div>
         </header>
 
-        {actionRequired.length > 0 && (
+        {pendingPayments.length > 0 && (
           <div className="persistent-action-banner parent-persistent-action" role="status">
             <div>
-              <strong>{actionRequired.length === 1 ? 'Action required' : `${actionRequired.length} actions require your attention`}</strong>
-              <span>{actionRequired[0].childName}'s {actionRequired[0].serviceName} payment is still pending. This stays here until the payment is completed.</span>
+              <strong>{pendingPayments.length === 1 ? 'Payment confirmation pending' : `${pendingPayments.length} payments awaiting confirmation`}</strong>
+              <span>{pendingPayments[0].childName}'s {pendingPayments[0].serviceName} payment is pending. After payment is received, an employee will record the method and update the status.</span>
             </div>
-            <button type="button" onClick={() => openNotification(actionRequired[0])}>Pay now</button>
+            <button type="button" onClick={() => openNotification(pendingPayments[0])}>View details</button>
           </div>
         )}
 

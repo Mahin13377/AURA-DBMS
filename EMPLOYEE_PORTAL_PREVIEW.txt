@@ -40,6 +40,15 @@ HR Admin:
 | Khulna Inclusive Learning Center    | Mahmud Hasan     | `mahmud7395@gmail.com` | `M#8hH3@qR` |
 | Sylhet Child Support Center         | Tania Akter      | `tania8406@gmail.com`  | `T@5nA9#vK` |
 
+| Organization                        | HR Admin         | Email                    | Password    |
+| ----------------------------------- | ---------------- | ------------------------ | ----------- |
+| Hope Autism Center                  | Fahim Rahman     | `fahim1723@gmail.com`    | `F@6hR8#kP` |
+| Hope Autism Center                  | Jannatul Ferdous | `jannatul2846@gmail.com` | `J#7nF3@xL` |
+| Chattogram Child Development Center | Imran Hossain    | `imran3957@gmail.com`    | `I@5mH9#qR` |
+| Khulna Inclusive Learning Center    | Nabil Hasan      | `nabil.hasan@gmail.com`  | `R4#vP8@q`  |
+| Sylhet Child Support Center         | Adnan Karim      | `adnan.karim@gmail.com`  | `Y6#kM3@r`  |
+
+
 
 | HR capability                        |         High         |        Medium        | Low |
 | ------------------------------------ | :------------------: | :------------------: | :-: |

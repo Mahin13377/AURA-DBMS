@@ -1,4 +1,4 @@
-import { CalendarDays, Check, Circle, Clock3, CreditCard, Search, UserRound, XCircle } from 'lucide-react'
+import { CalendarDays, Check, Circle, Clock3, Search, UserRound, XCircle } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { PageHeader, ProgressBar, StatusBadge } from '../components/UI'
@@ -16,7 +16,6 @@ function journeyFor(item, payment) {
   const providerAccepted = assignmentStatus === 'ACTIVE'
   const paymentDone = !feeRequired || paymentStatus === 'PAID'
   const serviceActive = recordStatus === 'ACTIVE' || recordStatus === 'COMPLETED'
-  const completed = recordStatus === 'COMPLETED'
 
   return [
     { label: 'Request submitted', done: true },
@@ -24,7 +23,7 @@ function journeyFor(item, payment) {
     { label: 'Provider accepted', done: providerAccepted },
     { label: feeRequired ? 'Payment completed' : 'No payment required', done: paymentDone },
     { label: 'Service active', done: serviceActive },
-    { label: 'Achieved', done: completed },
+    { label: 'Enrolled', done: serviceActive },
   ]
 }
 
@@ -37,7 +36,7 @@ function displayStatusFor(item, payment) {
   if (recordStatus === 'CANCELLED') return 'Cancelled'
   if (recordStatus === 'COMPLETED') return 'Achieved'
   if (recordStatus === 'ACTIVE') return 'Active'
-  if (payment && paymentStatus === 'PENDING' && assignmentStatus === 'ACTIVE') return 'Payment required'
+  if (payment && paymentStatus === 'PENDING' && assignmentStatus === 'ACTIVE') return 'Payment confirmation pending'
   if (assignmentStatus === 'PENDING') return 'Provider acceptance pending'
   if (assignmentStatus === 'DECLINED') return 'Waiting for reassignment'
   if (recordStatus === 'PENDING') return 'Waiting for HR approval'
@@ -137,9 +136,6 @@ export default function Enrollments() {
                 <div className="card-actions enrollment-actions">
                   <Link className="btn btn-outline" to="/attendance">Attendance</Link>
                   <Link className="btn btn-outline" to="/progress">Progress</Link>
-                  {payment && String(payment.status || '').toUpperCase() === 'PENDING' && (
-                    <Link className="btn btn-primary" to="/payments"><CreditCard size={15} /> Pay now</Link>
-                  )}
                   {canCancel && (
                     <button className="btn btn-danger-soft" type="button" disabled={workingId === item.recordId} onClick={() => cancelService(item, payment)}>
                       <XCircle size={15} /> {workingId === item.recordId ? 'Cancelling…' : cancellationAction.label}

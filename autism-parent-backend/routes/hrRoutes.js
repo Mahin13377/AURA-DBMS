@@ -480,16 +480,11 @@ app.post("/api/hr/:hrId/parents/:parentId/payments", async (req, res) => {
     const parentId = Number(req.params.parentId);
     const recordId = Number(req.body?.recordId);
     const amount = Number(req.body?.amount);
-    const statusText = cleanText(req.body?.status, 30) || "Pending";
-    const method = cleanText(req.body?.method, 30) || null;
-    const paymentDate = cleanText(req.body?.paymentDate, 10) || null;
 
     if (![hrId, parentId, recordId].every(Number.isFinite)) {
         return res.status(400).json({ error: "Valid HR, parent and service record ids are required." });
     }
     if (!Number.isFinite(amount) || amount <= 0) return res.status(400).json({ error: "Payment amount must be greater than 0." });
-    if (!["PENDING", "PAID"].includes(statusText.toUpperCase())) return res.status(400).json({ error: "Payment status must be Pending or Paid." });
-    if (paymentDate && !validDateText(paymentDate)) return res.status(400).json({ error: "Payment date is invalid." });
 
     let connection;
     try {
@@ -527,14 +522,11 @@ app.post("/api/hr/:hrId/parents/:parentId/payments", async (req, res) => {
 
         const orgServiceId = Number(recordResult.rows[0].ORG_SER_ID);
         const paymentId = await nextNumericId(connection, "PAYMENT", "PAYMENT_ID");
-        const normalizedStatus = statusText.toUpperCase() === "PAID" ? "Paid" : "Pending";
 
         await connection.execute(
             `INSERT INTO PAYMENT (PAYMENT_ID, ORG_SER_ID, AMOUNT, PAYMENT_DATE, METHOD, STATUS)
-             VALUES (:paymentId, :orgServiceId, :amount,
-                     CASE WHEN :paymentDate IS NULL THEN NULL ELSE TO_DATE(:paymentDate, 'YYYY-MM-DD') END,
-                     :method, :status)`,
-            { paymentId, orgServiceId, amount, paymentDate, method, status: normalizedStatus }
+             VALUES (:paymentId, :orgServiceId, :amount, NULL, NULL, 'Pending')`,
+            { paymentId, orgServiceId, amount }
         );
         await connection.execute(
             `INSERT INTO PAYS (PAYMENT_ID, PARENT_ID, RECORD_ID)
@@ -543,7 +535,7 @@ app.post("/api/hr/:hrId/parents/:parentId/payments", async (req, res) => {
         );
 
         await connection.commit();
-        res.status(201).json({ message: "Payment charge created successfully.", paymentId });
+        res.status(201).json({ message: "Pending payment charge created successfully.", paymentId, status: "Pending" });
     } catch (err) {
         if (connection) await connection.rollback();
         sendWriteError(res, err, "Failed to create payment charge.");
@@ -573,6 +565,10 @@ app.put("/api/hr/:hrId/payments/:paymentId", async (req, res) => {
     if (!paymentStatuses[statusText.toUpperCase()]) {
         return res.status(400).json({ error: "Payment status must be Pending, Paid, Refund Requested, Refunded or Cancelled." });
     }
+    const normalizedStatus = paymentStatuses[statusText.toUpperCase()];
+    if (normalizedStatus === "Paid" && !method) {
+        return res.status(400).json({ error: "Payment method is required when marking a payment as Paid." });
+    }
     if (paymentDate && !validDateText(paymentDate)) return res.status(400).json({ error: "Payment date is invalid." });
 
     let connection;
@@ -593,7 +589,6 @@ app.put("/api/hr/:hrId/payments/:paymentId", async (req, res) => {
         );
         if (!owned.rows.length) return res.status(404).json({ error: "Payment record not found in your organisation." });
 
-        const normalizedStatus = paymentStatuses[statusText.toUpperCase()];
         await connection.execute(
             `UPDATE PAYMENT
                 SET AMOUNT = :amount,
@@ -602,7 +597,7 @@ app.put("/api/hr/:hrId/payments/:paymentId", async (req, res) => {
                         WHEN :paymentDate IS NULL THEN PAYMENT_DATE
                         ELSE TO_DATE(:paymentDate, 'YYYY-MM-DD')
                     END,
-                    METHOD = :method,
+                    METHOD = CASE WHEN :method IS NULL THEN METHOD ELSE :method END,
                     STATUS = :status
               WHERE PAYMENT_ID = :paymentId`,
             { amount, paymentDate, method, status: normalizedStatus, paymentId }

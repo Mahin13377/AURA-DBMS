@@ -2957,9 +2957,6 @@ body,
 .mini-accept-button { border-color:#b9d3c8; background:#f1f8f4; color:#315f50; }
 .mini-decline-button:disabled, .mini-accept-button:disabled { opacity:.55; cursor:not-allowed; }
 
-.payment-method-select { min-width:126px; border:1px solid var(--border); border-radius:8px; padding:7px 8px; background:#fff; font:inherit; font-size:10px; }
-.payment-pay-button { min-width:92px; justify-content:center; }
-
 @media (max-width: 760px) {
   .request-review-card,
   .provider-pending-row { align-items:flex-start; flex-direction:column; }

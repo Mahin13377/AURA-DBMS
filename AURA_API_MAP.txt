@@ -7,7 +7,7 @@ Database: Oracle Database 11g Express Edition
 Frontend: React + Vite
 Backend base URL: http://localhost:5000
 Frontend development URL: http://localhost:5173
-Total Express endpoints documented: 66
+Total Express endpoints documented: 65
 
 This document was verified against the actual source code in:
 
@@ -351,7 +351,7 @@ Success response:
   { "message": "Profile updated successfully." }
 
 
-9. PARENT APIs - routes/parentRoutes.js (15 ENDPOINTS)
+9. PARENT APIs - routes/parentRoutes.js (14 ENDPOINTS)
 ======================================================
 
 Parent status guard:
@@ -620,6 +620,11 @@ Rules:
   - No duplicate Pending/Active request for the same child/service.
   - Service capacity must not be full.
 
+Frontend status labels:
+  - A Pending child/service record displays Requested in Find Services.
+  - An Active child/service record displays Already Enrolled.
+  - Cancelled or Completed historical records do not disable a new request.
+
 Success:
   201 with message and recordId.
 
@@ -653,28 +658,6 @@ Success response includes:
 
 
 PARENT-14
-PUT /api/parents/:parentId/payments/:paymentId/pay
-
-Frontend function:
-  payParentPayment(parentId, paymentId, method)
-
-Body:
-  { "method": "Mobile Banking" }
-
-Allowed methods:
-  Mobile Banking, Bank Transfer, Cash.
-
-Purpose:
-  Marks the parent's PAYMENT as Paid, records method/date and activates the
-  linked CHILD_SERVICE_RECORD.
-
-Rules:
-  Payment must belong to the parent, must still be Pending, and an assigned
-  provider must already have accepted the service. Cancelled, Refund Requested
-  and Refunded charges cannot be paid again.
-
-
-PARENT-15
 PUT /api/parents/:parentId/referrals/:referralId
 
 Frontend function:
@@ -1027,18 +1010,16 @@ Frontend function:
 Body:
   {
     "recordId": 3001,
-    "amount": 2500,
-    "status": "Pending",
-    "method": null,
-    "paymentDate": null
+    "amount": 2500
   }
 
 Purpose:
-  Creates PAYMENT and PAYS records for one child service record.
+  Creates PAYMENT and PAYS records for one child service record. Every new
+  charge is created as Pending with no method or payment date. Those details
+  are recorded only after an employee receives the payment.
 
 Rules:
   - Amount must be greater than zero.
-  - Status must be Pending or Paid.
   - Record must belong to the parent and HR organisation's service.
   - Only one payment charge can be linked to a service record.
   - A new charge cannot be created for a Cancelled, Inactive or Completed
@@ -1071,6 +1052,12 @@ Purpose:
 
 Allowed status:
   Pending, Paid, Refund Requested, Refunded or Cancelled.
+
+Rules:
+  - Payment method is required when status is changed to Paid.
+  - If a Paid update has no payment date, Oracle records SYSDATE.
+  - Only this HR endpoint, not the parent portal, confirms payment and activates
+    the linked service record.
 
 Permission:
   Medium or High HR.
@@ -1595,7 +1582,6 @@ autism-parent-frontend/src/utils/parentApi.js contains:
   updateChild
   requestEnrollment
   cancelParentEnrollment
-  payParentPayment
   respondToReferral
   addEmergencyContact
   updateEmergencyContact
@@ -1666,10 +1652,15 @@ Parent service workflow:
   6. Provider calls the assignment respond API.
   7. If declined, HR must reassign.
   8. If accepted and fee is greater than zero, a Pending payment is created.
-  9. Parent pays through the payment API.
- 10. CHILD_SERVICE_RECORD becomes Active.
- 11. Provider can record attendance and progress.
- 12. HR/provider can update the medical assessment according to permission.
+  9. Parent pays the organisation outside the portal.
+ 10. An authorised employee records the method/date and marks PAYMENT Paid.
+ 11. CHILD_SERVICE_RECORD becomes Active.
+ 12. Provider can record attendance and progress.
+ 13. HR/provider can update the medical assessment according to permission.
+
+In My Enrollments, the final journey label is Enrolled and becomes complete
+when CHILD_SERVICE_RECORD.STATUS becomes Active (or remains complete after the
+record later becomes Completed).
 
 Parent cancellation can occur before provider acceptance, after acceptance, or
 after payment. Cancellation closes open assignments. Pending charges become

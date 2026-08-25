@@ -283,7 +283,7 @@ app.put("/api/providers/:employeeId/assignments/:assignmentId/respond", async (r
         await connection.commit();
         res.json({
             message: fee > 0 && !hasPaidPayment
-                ? "Assignment accepted. A pending payment is now available for the parent."
+                ? "Assignment accepted. The pending charge is visible to the parent and awaits employee confirmation after payment."
                 : "Assignment accepted. The service is now active.",
             status: "Active",
             paymentCreated,
