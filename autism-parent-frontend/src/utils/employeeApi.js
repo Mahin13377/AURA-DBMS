@@ -37,6 +37,13 @@ export function getProviderAssignedChildren(employeeId) {
   return request(`/api/providers/${employeeId}/children`)
 }
 
+export function updateProviderChildMedical(employeeId, childId, medical) {
+  return request(`/api/providers/${employeeId}/children/${childId}/medical`, {
+    method: 'PUT',
+    body: JSON.stringify(medical),
+  })
+}
+
 
 export function getHrNotifications(hrId) {
   return request(`/api/hr/${hrId}/notifications`)
@@ -278,3 +285,11 @@ export function deleteOrganisationFacility(hrId, facilityId) {
   })
 }
 
+
+
+export function updateHrChildMedical(hrId, childId, medical) {
+  return request(`/api/hr/${hrId}/children/${childId}/medical`, {
+    method: 'PUT',
+    body: JSON.stringify(medical),
+  })
+}

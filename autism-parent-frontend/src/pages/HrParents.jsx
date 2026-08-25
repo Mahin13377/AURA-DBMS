@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
-import { DollarSign, Edit3, Eye, PhoneCall, Plus, RefreshCw, Save, Search, Trash2, UserCheck, UserRound, UserX, X } from 'lucide-react'
+import { DollarSign, Edit3, Eye, PhoneCall, Plus, RefreshCw, Save, Search, Stethoscope, Trash2, UserCheck, UserRound, UserX, X } from 'lucide-react'
 import { StatusBadge } from '../components/UI'
 import {
   createHrPayment,
   deleteHrParent,
   getHrParentDetails,
   getHrParents,
+  updateHrChildMedical,
   updateHrChildStatus,
   updateHrParentStatus,
   updateHrPayment,
@@ -38,6 +39,9 @@ export default function HrParents() {
   const [detailsLoading, setDetailsLoading] = useState(false)
   const [workingId, setWorkingId] = useState(null)
   const [childWorkingId, setChildWorkingId] = useState(null)
+  const [medicalEditId, setMedicalEditId] = useState(null)
+  const [medicalForm, setMedicalForm] = useState({ diagnosisType: '', severityLevel: '', medicalHistory: '' })
+  const [medicalSaving, setMedicalSaving] = useState(false)
   const [canDelete, setCanDelete] = useState(false)
   const [chargeRecord, setChargeRecord] = useState(null)
   const [chargeForm, setChargeForm] = useState(blankPayment)
@@ -79,6 +83,7 @@ export default function HrParents() {
     if (!preserveForms) {
       setChargeRecord(null)
       setPaymentEdit(null)
+      setMedicalEditId(null)
     }
     try {
       const data = await getHrParentDetails(session.employeeId, parentId)
@@ -134,6 +139,40 @@ export default function HrParents() {
       setError(err.message)
     } finally {
       setChildWorkingId(null)
+    }
+  }
+
+  const startMedicalEdit = (child) => {
+    setMedicalEditId(child.CHILD_ID)
+    setMedicalForm({
+      diagnosisType: child.DIAGNOSIS_TYPE || '',
+      severityLevel: child.SEVERITY_LEVEL || '',
+      medicalHistory: child.MEDICAL_HISTORY || '',
+    })
+    setError('')
+    setMessage('')
+  }
+
+  const cancelMedicalEdit = () => {
+    setMedicalEditId(null)
+    setMedicalForm({ diagnosisType: '', severityLevel: '', medicalHistory: '' })
+  }
+
+  const saveMedicalAssessment = async (event, child) => {
+    event.preventDefault()
+    if (!details?.parent?.USER_ID) return
+    setMedicalSaving(true)
+    setError('')
+    setMessage('')
+    try {
+      const result = await updateHrChildMedical(session.employeeId, child.CHILD_ID, medicalForm)
+      setMessage(result.message || 'Child medical assessment updated.')
+      cancelMedicalEdit()
+      await openDetails(details.parent.USER_ID, true)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setMedicalSaving(false)
     }
   }
 
@@ -279,12 +318,19 @@ export default function HrParents() {
             <h3>Children <span>{details.children?.length || 0}</span></h3>
             <div className="parent-mini-grid">
               {(details.children || []).map((child) => (
-                <article key={child.CHILD_ID} className="parent-mini-card">
-                  <strong>{child.NAME}</strong><small>Child #{child.CHILD_ID}</small>
-                  <p>{safeText(child.DIAGNOSIS_TYPE, 'No diagnosis recorded')}</p>
+                <article key={child.CHILD_ID} className={`parent-mini-card ${medicalEditId === child.CHILD_ID ? 'medical-editing' : ''}`}>
+                  <div className="parent-child-card-heading"><div><strong>{child.NAME}</strong><small>Child #{child.CHILD_ID}</small></div><Stethoscope size={16} /></div>
+                  <div className="parent-child-clinical"><span>Blood group</span><strong>{safeText(child.BLOOD_GROUP, 'Not recorded')}</strong><span>Diagnosis</span><strong>{safeText(child.DIAGNOSIS_TYPE, 'Awaiting assessment')}</strong><span>Severity</span><strong>{safeText(child.SEVERITY_LEVEL, 'Not assessed')}</strong><span>Medical history</span><strong>{safeText(child.MEDICAL_HISTORY, 'Not recorded')}</strong></div>
                   <div className="child-status-row"><StatusBadge>{child.STATUS || 'Active'}</StatusBadge>
                     {details.canManageChildren && <button className="table-status-button" type="button" disabled={childWorkingId === child.CHILD_ID} onClick={() => changeChildStatus(child)}>{String(child.STATUS || 'Active').toUpperCase() === 'ACTIVE' ? <UserX size={13} /> : <UserCheck size={13} />} {String(child.STATUS || 'Active').toUpperCase() === 'ACTIVE' ? 'Set Inactive' : 'Set Active'}</button>}
                   </div>
+                  {details.canManageChildren && medicalEditId !== child.CHILD_ID && <button className="table-edit-button child-medical-edit-button" type="button" onClick={() => startMedicalEdit(child)}><Edit3 size={14} /> Edit medical assessment</button>}
+                  {medicalEditId === child.CHILD_ID && <form className="medical-assessment-form hr-medical-assessment-form" onSubmit={(event) => saveMedicalAssessment(event, child)}>
+                    <label><span>Diagnosis type</span><input maxLength="100" value={medicalForm.diagnosisType} onChange={(event) => setMedicalForm({ ...medicalForm, diagnosisType: event.target.value })} placeholder="Enter the professional diagnosis" /></label>
+                    <label><span>Severity level</span><select value={medicalForm.severityLevel} onChange={(event) => setMedicalForm({ ...medicalForm, severityLevel: event.target.value })}><option value="">Not assessed</option><option>Not Applicable</option><option>Level 1 - Mild</option><option>Level 2 - Moderate</option><option>Level 3 - High support</option></select></label>
+                    <label className="medical-form-wide"><span>Medical history</span><textarea rows="3" maxLength="500" value={medicalForm.medicalHistory} onChange={(event) => setMedicalForm({ ...medicalForm, medicalHistory: event.target.value })} placeholder="Add relevant clinical history" /></label>
+                    <div className="medical-form-actions"><button className="attendance-secondary-button" type="button" onClick={cancelMedicalEdit} disabled={medicalSaving}><X size={15} /> Cancel</button><button className="attendance-save-button" type="submit" disabled={medicalSaving}><Save size={15} /> {medicalSaving ? 'Saving…' : 'Save assessment'}</button></div>
+                  </form>}
                 </article>
               ))}
               {!details.children?.length && <div className="employee-empty-state compact">No child profiles registered.</div>}

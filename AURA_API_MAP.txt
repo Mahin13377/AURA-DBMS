@@ -101,3 +101,23 @@ request(/api/hr/${hrId}/payments/${paymentId}, { return
 request(/api/hr/${hrId}/organisation/facilities, { return
 request(/api/hr/${hrId}/organisation/facilities/${facilityId}, { return
 request(/api/hr/${hrId}/organisation/facilities/${facilityId}, {
+
+
+MEDICAL ADT WORKFLOW
+
+HR/Admin
+PUT /api/hr/:hrId/children/:childId/medical
+Frontend: pages/HrParents.jsx
+API helper: utils/employeeApi.js -> updateHrChildMedical()
+Access: Medium/High active HR only
+
+Service Provider
+PUT /api/providers/:employeeId/children/:childId/medical
+Frontend: pages/AssignedChildren.jsx
+API helper: utils/employeeApi.js -> updateProviderChildMedical()
+Access: provider must have an Active assignment for the child
+
+Oracle storage
+CHILD_PROFILE.MEDICAL_INFO MEDICAL_INFO_TYPE
+Attributes: DIAGNOSIS_TYPE, BLOOD_GROUP, MEDICAL_HISTORY
+Severity remains in CHILD_PROFILE.SEVERITY_LEVEL.

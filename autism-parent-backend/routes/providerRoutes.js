@@ -19,7 +19,7 @@ function formatDate(dateValue) {
 
 
 const { getConnection, oracledb } = require("../db");
-const { cleanText, nextNumericId, sendWriteError } = require("../utils/common");
+const { cleanText, nextNumericId, sendWriteError, normalizeMedicalAssessment } = require("../utils/common");
 
 function registerRoutes(app) {
 app.get("/api/providers/:employeeId/dashboard", async (req, res) => {
@@ -107,7 +107,7 @@ app.get("/api/providers/:employeeId/dashboard", async (req, res) => {
                 c.CHILD_ID,
                 c.NAME AS CHILD_NAME,
                 c.DATE_OF_BIRTH,
-                c.DIAGNOSIS_TYPE,
+                c.MEDICAL_INFO.DIAGNOSIS_TYPE AS DIAGNOSIS_TYPE,
                 os.SERVICE_NAME
              FROM SERVICE_ASSIGNMENT sa
              JOIN CHILD_SERVICE_RECORD csr ON csr.RECORD_ID = sa.RECORD_ID
@@ -333,13 +333,13 @@ app.get("/api/providers/:employeeId/children", async (req, res) => {
                 csr.LAST_SESSION,
                 c.CHILD_ID,
                 c.NAME AS CHILD_NAME,
-                c.BLOOD_GROUP,
+                c.MEDICAL_INFO.BLOOD_GROUP AS BLOOD_GROUP,
                 c.DATE_OF_BIRTH,
                 c.GENDER,
-                c.DIAGNOSIS_TYPE,
+                c.MEDICAL_INFO.DIAGNOSIS_TYPE AS DIAGNOSIS_TYPE,
                 c.COMMUNICATION_LEVEL,
                 c.SEVERITY_LEVEL,
-                c.MEDICAL_HISTORY,
+                c.MEDICAL_INFO.MEDICAL_HISTORY AS MEDICAL_HISTORY,
                 c.SPECIAL_NEED,
                 c.STATUS AS CHILD_STATUS,
                 os.ORG_SER_ID,
@@ -692,7 +692,7 @@ app.get("/api/providers/:employeeId/progress", async (req, res) => {
                 TO_CHAR(csr.LAST_SESSION, 'YYYY-MM-DD') AS LAST_SESSION,
                 c.CHILD_ID,
                 c.NAME AS CHILD_NAME,
-                c.DIAGNOSIS_TYPE,
+                c.MEDICAL_INFO.DIAGNOSIS_TYPE AS DIAGNOSIS_TYPE,
                 c.SEVERITY_LEVEL,
                 os.ORG_SER_ID,
                 os.SERVICE_NAME,
@@ -902,6 +902,60 @@ app.get("/api/providers/:employeeId/schedule", async (req, res) => {
 });
 
 // Shared employee profile. Role-specific fields are read-only here; HR pages manage them.
+
+// Update child medical assessment (Provider)
+app.put("/api/providers/:employeeId/children/:childId/medical", async (req, res) => {
+    const employeeId = Number(req.params.employeeId);
+    const childId = Number(req.params.childId);
+
+    if (!Number.isFinite(employeeId) || !Number.isFinite(childId)) {
+        return res.status(400).json({ error: "Invalid provider or child id." });
+    }
+    const input = normalizeMedicalAssessment(req.body);
+    if (input.error) return res.status(400).json({ error: input.error });
+
+    let connection;
+    try {
+        connection = await getConnection();
+
+        const assignment = await connection.execute(
+            `SELECT sa.ASSIGNMENT_ID
+               FROM SERVICE_ASSIGNMENT sa
+               JOIN CHILD_SERVICE_RECORD csr ON csr.RECORD_ID = sa.RECORD_ID
+              WHERE sa.PROVIDER_ID = :employeeId
+                AND csr.CHILD_ID = :childId
+                AND UPPER(NVL(sa.STATUS, 'Pending')) = 'ACTIVE'
+                AND ROWNUM = 1`,
+            { employeeId, childId },
+            { outFormat: oracledb.OUT_FORMAT_OBJECT }
+        );
+        if (!assignment.rows.length) {
+            return res.status(403).json({ error: "Only an actively assigned provider can update this child's medical assessment." });
+        }
+
+        const result = await connection.execute(
+            `UPDATE CHILD_PROFILE c
+                SET MEDICAL_INFO = MEDICAL_INFO_TYPE(
+                        :diagnosisType,
+                        c.MEDICAL_INFO.BLOOD_GROUP,
+                        :medicalHistory
+                    ),
+                    SEVERITY_LEVEL = :severityLevel
+              WHERE c.CHILD_ID = :childId`,
+            { ...input, childId }
+        );
+
+        if (!result.rowsAffected) return res.status(404).json({ error: "Child profile not found." });
+        await connection.commit();
+
+        res.json({ message: "Medical assessment updated." });
+    } catch (err) {
+        if (connection) await connection.rollback();
+        sendWriteError(res, err, "Could not update medical assessment.");
+    } finally {
+        if (connection) await connection.close();
+    }
+});
 }
 
 module.exports = registerRoutes;

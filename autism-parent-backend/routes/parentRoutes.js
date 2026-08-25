@@ -410,13 +410,16 @@ app.get("/api/parents/:parentId/portal", async (req, res) => {
         );
 
         const childrenResult = await connection.execute(
-            `SELECT CHILD_ID, PARENT_ID, NAME, BLOOD_GROUP,
+            `SELECT CHILD_ID, PARENT_ID, NAME,
+                    c.MEDICAL_INFO.BLOOD_GROUP AS BLOOD_GROUP,
                     TO_CHAR(DATE_OF_BIRTH, 'YYYY-MM-DD') AS DATE_OF_BIRTH,
-                    GENDER, DIAGNOSIS_TYPE, COMMUNICATION_LEVEL, SEVERITY_LEVEL,
-                    MEDICAL_HISTORY, SPECIAL_NEED, STATUS,
+                    GENDER, c.MEDICAL_INFO.DIAGNOSIS_TYPE AS DIAGNOSIS_TYPE,
+                    COMMUNICATION_LEVEL, SEVERITY_LEVEL,
+                    c.MEDICAL_INFO.MEDICAL_HISTORY AS MEDICAL_HISTORY,
+                    SPECIAL_NEED, STATUS,
                     TO_CHAR(REGISTRATION_DATE, 'YYYY-MM-DD') AS REGISTRATION_DATE
-               FROM CHILD_PROFILE
-              WHERE PARENT_ID = :parentId
+               FROM CHILD_PROFILE c
+              WHERE c.PARENT_ID = :parentId
               ORDER BY CASE WHEN UPPER(NVL(STATUS,'ACTIVE')) = 'ACTIVE' THEN 0 ELSE 1 END,
                        REGISTRATION_DATE, CHILD_ID`,
             { parentId },
@@ -816,13 +819,15 @@ app.post("/api/parents/:parentId/children", async (req, res) => {
         const childId = await nextNumericId(connection, "CHILD_PROFILE", "CHILD_ID");
         await connection.execute(
             `INSERT INTO CHILD_PROFILE
-                (CHILD_ID, PARENT_ID, NAME, BLOOD_GROUP, DATE_OF_BIRTH, GENDER,
-                 DIAGNOSIS_TYPE, COMMUNICATION_LEVEL, SEVERITY_LEVEL,
-                 MEDICAL_HISTORY, SPECIAL_NEED, STATUS, REGISTRATION_DATE)
+                (CHILD_ID, PARENT_ID, NAME, MEDICAL_INFO, DATE_OF_BIRTH, GENDER,
+                 COMMUNICATION_LEVEL, SEVERITY_LEVEL,
+                 SPECIAL_NEED, STATUS, REGISTRATION_DATE)
              VALUES
-                (:childId, :parentId, :name, :bloodGroup, TO_DATE(:dateOfBirth,'YYYY-MM-DD'), :gender,
-                 :diagnosisType, :communicationType, :severityLevel,
-                 :medicalHistory, :specialNeed, 'Active', SYSDATE)`,
+                (:childId, :parentId, :name,
+                 MEDICAL_INFO_TYPE(:diagnosisType, :bloodGroup, :medicalHistory),
+                 TO_DATE(:dateOfBirth,'YYYY-MM-DD'), :gender,
+                 :communicationType, :severityLevel,
+                 :specialNeed, 'Active', SYSDATE)`,
             { childId, parentId, ...input }
         );
         await connection.commit();
@@ -850,13 +855,15 @@ app.put("/api/parents/:parentId/children/:childId", async (req, res) => {
         const result = await connection.execute(
             `UPDATE CHILD_PROFILE
                 SET NAME = :name,
-                    BLOOD_GROUP = :bloodGroup,
+                    MEDICAL_INFO = MEDICAL_INFO_TYPE(
+                        :diagnosisType,
+                        :bloodGroup,
+                        :medicalHistory
+                    ),
                     DATE_OF_BIRTH = TO_DATE(:dateOfBirth,'YYYY-MM-DD'),
                     GENDER = :gender,
-                    DIAGNOSIS_TYPE = :diagnosisType,
                     COMMUNICATION_LEVEL = :communicationType,
                     SEVERITY_LEVEL = :severityLevel,
-                    MEDICAL_HISTORY = :medicalHistory,
                     SPECIAL_NEED = :specialNeed
               WHERE CHILD_ID = :childId
                 AND PARENT_ID = :parentId`,

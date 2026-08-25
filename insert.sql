@@ -157,50 +157,45 @@ INSERT INTO PARENT_EMERGENCY_CONTACT
 VALUES (5642, '01555007812');
 -- 5. CHILD_PROFILE
 INSERT INTO CHILD_PROFILE
-(CHILD_ID, PARENT_ID, NAME, BLOOD_GROUP, DATE_OF_BIRTH, GENDER,
- DIAGNOSIS_TYPE, COMMUNICATION_LEVEL, SEVERITY_LEVEL,
- MEDICAL_HISTORY, SPECIAL_NEED, STATUS, REGISTRATION_DATE)
+(CHILD_ID, PARENT_ID, NAME, MEDICAL_INFO, DATE_OF_BIRTH, GENDER,
+ COMMUNICATION_LEVEL, SEVERITY_LEVEL,
+ SPECIAL_NEED, STATUS, REGISTRATION_DATE)
 VALUES
-(5038, 1047, 'Arif Rahman', 'B+', DATE '2018-03-15', 'Male',
- 'Autism Spectrum Disorder', 'Verbal', 'Level 2 - Moderate',
- 'No major medical history', 'Speech and social interaction support',
- 'Active', DATE '2026-08-01');
+(5038, 1047, 'Arif Rahman', MEDICAL_INFO_TYPE('Autism Spectrum Disorder', 'B+', 'No major medical history'), DATE '2018-03-15', 'Male',
+ 'Verbal', 'Level 2 - Moderate',
+ 'Speech and social interaction support', 'Active', DATE '2026-08-01');
 INSERT INTO CHILD_PROFILE
-(CHILD_ID, PARENT_ID, NAME, BLOOD_GROUP, DATE_OF_BIRTH, GENDER,
- DIAGNOSIS_TYPE, COMMUNICATION_LEVEL, SEVERITY_LEVEL,
- MEDICAL_HISTORY, SPECIAL_NEED, STATUS, REGISTRATION_DATE)
+(CHILD_ID, PARENT_ID, NAME, MEDICAL_INFO, DATE_OF_BIRTH, GENDER,
+ COMMUNICATION_LEVEL, SEVERITY_LEVEL,
+ SPECIAL_NEED, STATUS, REGISTRATION_DATE)
 VALUES
-(5176, 1047, 'Ayan Rahman', 'B+', DATE '2020-07-22', 'Male',
- 'Developmental Delay', 'Limited Verbal', 'Level 1 - Mild',
- 'History of delayed speech', 'Speech therapy',
- 'Active', DATE '2026-08-02');
+(5176, 1047, 'Ayan Rahman', MEDICAL_INFO_TYPE('Developmental Delay', 'B+', 'History of delayed speech'), DATE '2020-07-22', 'Male',
+ 'Limited Verbal', 'Level 1 - Mild',
+ 'Speech therapy', 'Active', DATE '2026-08-02');
 INSERT INTO CHILD_PROFILE
-(CHILD_ID, PARENT_ID, NAME, BLOOD_GROUP, DATE_OF_BIRTH, GENDER,
- DIAGNOSIS_TYPE, COMMUNICATION_LEVEL, SEVERITY_LEVEL,
- MEDICAL_HISTORY, SPECIAL_NEED, STATUS, REGISTRATION_DATE)
+(CHILD_ID, PARENT_ID, NAME, MEDICAL_INFO, DATE_OF_BIRTH, GENDER,
+ COMMUNICATION_LEVEL, SEVERITY_LEVEL,
+ SPECIAL_NEED, STATUS, REGISTRATION_DATE)
 VALUES
-(6249, 2183, 'Mira Hasan', 'A+', DATE '2017-11-10', 'Female',
- 'Autism Spectrum Disorder', 'Non-Verbal', 'Level 3 - High support',
- 'Sensory sensitivity', 'Communication and occupational therapy',
- 'Active', DATE '2026-08-03');
+(6249, 2183, 'Mira Hasan', MEDICAL_INFO_TYPE('Autism Spectrum Disorder', 'A+', 'Sensory sensitivity'), DATE '2017-11-10', 'Female',
+ 'Non-Verbal', 'Level 3 - High support',
+ 'Communication and occupational therapy', 'Active', DATE '2026-08-03');
 INSERT INTO CHILD_PROFILE
-(CHILD_ID, PARENT_ID, NAME, BLOOD_GROUP, DATE_OF_BIRTH, GENDER,
- DIAGNOSIS_TYPE, COMMUNICATION_LEVEL, SEVERITY_LEVEL,
- MEDICAL_HISTORY, SPECIAL_NEED, STATUS, REGISTRATION_DATE)
+(CHILD_ID, PARENT_ID, NAME, MEDICAL_INFO, DATE_OF_BIRTH, GENDER,
+ COMMUNICATION_LEVEL, SEVERITY_LEVEL,
+ SPECIAL_NEED, STATUS, REGISTRATION_DATE)
 VALUES
-(7385, 3276, 'Rafi Karim', 'O+', DATE '2019-05-18', 'Male',
- 'ADHD', 'Verbal', 'Level 1 - Mild',
- 'Attention difficulties', 'Behavioral support',
- 'Active', DATE '2026-08-04');
+(7385, 3276, 'Rafi Karim', MEDICAL_INFO_TYPE('ADHD', 'O+', 'Attention difficulties'), DATE '2019-05-18', 'Male',
+ 'Verbal', 'Level 1 - Mild',
+ 'Behavioral support', 'Active', DATE '2026-08-04');
 INSERT INTO CHILD_PROFILE
-(CHILD_ID, PARENT_ID, NAME, BLOOD_GROUP, DATE_OF_BIRTH, GENDER,
- DIAGNOSIS_TYPE, COMMUNICATION_LEVEL, SEVERITY_LEVEL,
- MEDICAL_HISTORY, SPECIAL_NEED, STATUS, REGISTRATION_DATE)
+(CHILD_ID, PARENT_ID, NAME, MEDICAL_INFO, DATE_OF_BIRTH, GENDER,
+ COMMUNICATION_LEVEL, SEVERITY_LEVEL,
+ SPECIAL_NEED, STATUS, REGISTRATION_DATE)
 VALUES
-(8462, 4391, 'Nadia Akter', 'AB+', DATE '2018-09-25', 'Female',
- 'Learning Disability', 'Verbal', 'Level 2 - Moderate',
- 'Difficulty with reading and writing', 'Special education support',
- 'Active', DATE '2026-08-05');
+(8462, 4391, 'Nadia Akter', MEDICAL_INFO_TYPE('Learning Disability', 'AB+', 'Difficulty with reading and writing'), DATE '2018-09-25', 'Female',
+ 'Verbal', 'Level 2 - Moderate',
+ 'Special education support', 'Active', DATE '2026-08-05');
 -- 6. ORGANISATION
 INSERT INTO ORGANISATION
 (ORG_ID, LOC_ID, NAME, OFFICIAL_EMAIL, CONTACT, OPERATING_HOUR)

@@ -42,6 +42,18 @@ function isValidAuraBloodGroup(value) {
     return ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"].includes(String(value));
 }
 
+function normalizeMedicalAssessment(body) {
+    const diagnosisType = cleanText(body?.diagnosisType, 100) || null;
+    const severityLevel = cleanText(body?.severityLevel, 50) || null;
+    const medicalHistory = cleanText(body?.medicalHistory, 500) || null;
+
+    if (!isValidAuraSeverity(severityLevel)) {
+        return { error: "Severity level must use one of the available AURA options." };
+    }
+
+    return { diagnosisType, severityLevel, medicalHistory };
+}
+
 function validDateText(value) {
     const text = cleanText(value, 10);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
@@ -104,6 +116,7 @@ module.exports = {
     isValidAuraGender,
     isValidAuraSeverity,
     isValidAuraBloodGroup,
+    normalizeMedicalAssessment,
     validDateText,
     isFutureDateText,
     sendWriteError,

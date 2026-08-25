@@ -185,6 +185,28 @@ Example:
 
 ------------------------------------------------------------------------
 
+# Database Setup
+
+For a new database, run the scripts in this order with **Run Script (F5)**:
+
+    table_final.sql
+    insert.sql
+
+`table_final.sql` loads `adt.sql` before creating `CHILD_PROFILE`, so the
+`MEDICAL_INFO_TYPE` object exists when the table is created.
+
+For an existing database that still has the separate `DIAGNOSIS_TYPE`,
+`BLOOD_GROUP`, and `MEDICAL_HISTORY` columns, run this once instead of
+recreating all tables:
+
+    migrate_medical_info_to_adt.sql
+
+The migration copies the existing medical values into the ADT and verifies the
+result. Do not run `insert.sql` again on a database that already contains the
+sample records.
+
+------------------------------------------------------------------------
+
 # Database Workflow
 
 Main entities include:

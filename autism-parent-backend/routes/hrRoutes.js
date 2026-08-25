@@ -15,7 +15,7 @@
 const { getConnection, oracledb } = require("../db");
 const {
     cleanText, isValidAuraEmail, isValidAuraPhone, isValidAuraNid, isValidAuraGender,
-    validDateText, sendWriteError, nextNumericId
+    validDateText, sendWriteError, nextNumericId, normalizeMedicalAssessment
 } = require("../utils/common");
 const {
     getHrContext, hrLevel, isHighHr, canOperateHr, canWriteReferrals, denyHr,
@@ -319,14 +319,17 @@ app.get("/api/hr/:hrId/parents/:parentId", async (req, res) => {
         );
 
         const childrenResult = await connection.execute(
-            `SELECT CHILD_ID, NAME, GENDER,
-                    TO_CHAR(DATE_OF_BIRTH, 'YYYY-MM-DD') AS DATE_OF_BIRTH,
-                    DIAGNOSIS_TYPE, COMMUNICATION_LEVEL, SEVERITY_LEVEL,
-                    SPECIAL_NEED, STATUS,
-                    TO_CHAR(REGISTRATION_DATE, 'YYYY-MM-DD') AS REGISTRATION_DATE
-               FROM CHILD_PROFILE
-              WHERE PARENT_ID = :parentId
-              ORDER BY REGISTRATION_DATE, CHILD_ID`,
+            `SELECT c.CHILD_ID, c.NAME, c.GENDER,
+                    c.MEDICAL_INFO.BLOOD_GROUP AS BLOOD_GROUP,
+                    TO_CHAR(c.DATE_OF_BIRTH, 'YYYY-MM-DD') AS DATE_OF_BIRTH,
+                    c.MEDICAL_INFO.DIAGNOSIS_TYPE AS DIAGNOSIS_TYPE,
+                    c.COMMUNICATION_LEVEL, c.SEVERITY_LEVEL,
+                    c.MEDICAL_INFO.MEDICAL_HISTORY AS MEDICAL_HISTORY,
+                    c.SPECIAL_NEED, c.STATUS,
+                    TO_CHAR(c.REGISTRATION_DATE, 'YYYY-MM-DD') AS REGISTRATION_DATE
+               FROM CHILD_PROFILE c
+              WHERE c.PARENT_ID = :parentId
+              ORDER BY c.REGISTRATION_DATE, c.CHILD_ID`,
             { parentId },
             { outFormat: oracledb.OUT_FORMAT_OBJECT }
         );
@@ -1847,11 +1850,48 @@ app.delete("/api/hr/:hrId/organisation/facilities/:facilityId", async (req, res)
     } finally { if (connection) await connection.close(); }
 });
 
-// -----------------------------------------------------------------------------
-// Parent Portal - Oracle-backed authentication and parent workflows.
-// Parent session state stays in the browser, but profile/child/service data lives
-// in Oracle. No parent mock/localStorage business data is used by these routes.
-// -----------------------------------------------------------------------------
+// Update child medical assessment (HR)
+app.put("/api/hr/:hrId/children/:childId/medical", async (req, res) => {
+    const hrId = Number(req.params.hrId);
+    const childId = Number(req.params.childId);
+
+    if (!Number.isFinite(hrId) || !Number.isFinite(childId)) {
+        return res.status(400).json({ error: "Invalid HR or child id." });
+    }
+    const input = normalizeMedicalAssessment(req.body);
+    if (input.error) return res.status(400).json({ error: input.error });
+
+    let connection;
+    try {
+        connection = await getConnection();
+
+        const ctx = await getHrContext(connection, hrId);
+        if (!ctx) return res.status(404).json({ error: "HR employee not found." });
+        if (!canOperateHr(ctx)) return denyHr(res, "Low-permission HR administrators cannot update medical assessments.");
+
+        const result = await connection.execute(
+            `UPDATE CHILD_PROFILE c
+                SET MEDICAL_INFO = MEDICAL_INFO_TYPE(
+                        :diagnosisType,
+                        c.MEDICAL_INFO.BLOOD_GROUP,
+                        :medicalHistory
+                    ),
+                    SEVERITY_LEVEL = :severityLevel
+              WHERE c.CHILD_ID = :childId`,
+            { ...input, childId }
+        );
+
+        if (!result.rowsAffected) return res.status(404).json({ error: "Child profile not found." });
+        await connection.commit();
+
+        res.json({ message: "Child medical assessment updated." });
+    } catch (err) {
+        if (connection) await connection.rollback();
+        sendWriteError(res, err, "Failed to update child medical assessment.");
+    } finally {
+        if (connection) await connection.close();
+    }
+});
 }
 
 module.exports = registerRoutes;

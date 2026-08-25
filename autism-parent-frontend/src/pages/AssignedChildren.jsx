@@ -8,13 +8,16 @@ import {
   ChevronDown,
   ChevronUp,
   ClipboardList,
+  Edit3,
   FileHeart,
   Search,
+  Save,
+  X,
   XCircle,
   Stethoscope,
   UsersRound,
 } from 'lucide-react'
-import { getProviderAssignedChildren, respondToProviderAssignment } from '../utils/employeeApi'
+import { getProviderAssignedChildren, respondToProviderAssignment, updateProviderChildMedical } from '../utils/employeeApi'
 import { getEmployeeSession } from '../utils/employeeSession'
 import { StatusBadge } from '../components/UI'
 
@@ -64,6 +67,9 @@ export default function AssignedChildren() {
   const [expandedId, setExpandedId] = useState(null)
   const [actionId, setActionId] = useState(null)
   const [success, setSuccess] = useState('')
+  const [medicalEditId, setMedicalEditId] = useState(null)
+  const [medicalForm, setMedicalForm] = useState({ diagnosisType: '', severityLevel: '', medicalHistory: '' })
+  const [medicalSaving, setMedicalSaving] = useState(null)
 
   const load = async () => {
     setLoading(true)
@@ -96,6 +102,39 @@ export default function AssignedChildren() {
       setError(err.message)
     } finally {
       setActionId(null)
+    }
+  }
+
+  const startMedicalEdit = (child) => {
+    setMedicalEditId(child.CHILD_ID)
+    setMedicalForm({
+      diagnosisType: child.DIAGNOSIS_TYPE || '',
+      severityLevel: child.SEVERITY_LEVEL || '',
+      medicalHistory: child.MEDICAL_HISTORY || '',
+    })
+    setError('')
+    setSuccess('')
+  }
+
+  const cancelMedicalEdit = () => {
+    setMedicalEditId(null)
+    setMedicalForm({ diagnosisType: '', severityLevel: '', medicalHistory: '' })
+  }
+
+  const saveMedical = async (event, child) => {
+    event.preventDefault()
+    try {
+      setMedicalSaving(child.CHILD_ID)
+      setError('')
+      setSuccess('')
+      const result = await updateProviderChildMedical(session.employeeId, child.CHILD_ID, medicalForm)
+      setSuccess(result.message || 'Medical assessment updated.')
+      cancelMedicalEdit()
+      await load()
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setMedicalSaving(null)
     }
   }
 
@@ -268,8 +307,6 @@ export default function AssignedChildren() {
                           <DetailItem label="Date of birth" value={formatDate(child.DATE_OF_BIRTH)} />
                           <DetailItem label="Gender" value={child.GENDER} />
                           <DetailItem label="Blood group" value={child.BLOOD_GROUP} />
-                          <DetailItem label="Diagnosis" value={child.DIAGNOSIS_TYPE} />
-                          <DetailItem label="Severity" value={child.SEVERITY_LEVEL} />
                           <DetailItem label="Communication" value={child.COMMUNICATION_LEVEL} />
                           <DetailItem label="Profile status" value={child.CHILD_STATUS} />
                         </div>
@@ -304,6 +341,35 @@ export default function AssignedChildren() {
                         </div>
                       )}
 
+                      <div className="assigned-detail-section assigned-medical-section">
+                        <div className="assigned-detail-title assigned-medical-title">
+                          <div><Stethoscope size={17} /><h4>Medical assessment</h4></div>
+                          {String(child.ASSIGNMENT_STATUS || '').toUpperCase() === 'ACTIVE' && medicalEditId !== child.CHILD_ID && (
+                            <button className="table-edit-button" type="button" onClick={() => startMedicalEdit(child)}><Edit3 size={14} /> Edit assessment</button>
+                          )}
+                        </div>
+
+                        {medicalEditId === child.CHILD_ID ? (
+                          <form className="medical-assessment-form" onSubmit={(event) => saveMedical(event, child)}>
+                            <label><span>Diagnosis type</span><input maxLength="100" value={medicalForm.diagnosisType} onChange={(event) => setMedicalForm({ ...medicalForm, diagnosisType: event.target.value })} placeholder="Enter the professional diagnosis" /></label>
+                            <label><span>Severity level</span><select value={medicalForm.severityLevel} onChange={(event) => setMedicalForm({ ...medicalForm, severityLevel: event.target.value })}><option value="">Not assessed</option><option>Not Applicable</option><option>Level 1 - Mild</option><option>Level 2 - Moderate</option><option>Level 3 - High support</option></select></label>
+                            <label className="medical-form-wide"><span>Medical history</span><textarea rows="3" maxLength="500" value={medicalForm.medicalHistory} onChange={(event) => setMedicalForm({ ...medicalForm, medicalHistory: event.target.value })} placeholder="Add relevant clinical history" /></label>
+                            <div className="medical-form-actions">
+                              <button className="attendance-secondary-button" type="button" onClick={cancelMedicalEdit} disabled={medicalSaving === child.CHILD_ID}><X size={15} /> Cancel</button>
+                              <button className="attendance-save-button" type="submit" disabled={medicalSaving === child.CHILD_ID}><Save size={15} /> {medicalSaving === child.CHILD_ID ? 'Saving…' : 'Save assessment'}</button>
+                            </div>
+                          </form>
+                        ) : (
+                          <>
+                            <div className="assigned-detail-grid">
+                              <DetailItem label="Diagnosis" value={child.DIAGNOSIS_TYPE} />
+                              <DetailItem label="Severity" value={child.SEVERITY_LEVEL} />
+                            </div>
+                            <div className="assigned-long-detail"><span>Medical history</span><p>{child.MEDICAL_HISTORY || 'Not recorded'}</p></div>
+                          </>
+                        )}
+                      </div>
+
                       <div className="assigned-detail-section">
                         <div className="assigned-detail-title"><CalendarDays size={17} /><h4>Care information</h4></div>
                         <div className="assigned-detail-grid">
@@ -315,10 +381,6 @@ export default function AssignedChildren() {
                         <div className="assigned-long-detail">
                           <span>Special need</span>
                           <p>{child.SPECIAL_NEED || 'Not recorded'}</p>
-                        </div>
-                        <div className="assigned-long-detail">
-                          <span>Medical history</span>
-                          <p>{child.MEDICAL_HISTORY || 'Not recorded'}</p>
                         </div>
                       </div>
                     </div>

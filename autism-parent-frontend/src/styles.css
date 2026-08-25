@@ -1679,6 +1679,21 @@ body,
 .assigned-detail-item { display: grid; gap: 3px; min-width: 0; padding-bottom: 7px; border-bottom: 1px solid #EFEAE4; }
 .assigned-detail-item span, .assigned-long-detail span { color: var(--muted); font-size: 9px; text-transform: uppercase; letter-spacing: .05em; font-weight: 700; }
 .assigned-detail-item strong { font-size: 10.5px; line-height: 1.45; overflow-wrap: anywhere; }
+.assigned-medical-title { justify-content: space-between; }
+.assigned-medical-title > div { display: flex; align-items: center; gap: 7px; }
+.assigned-medical-title .table-edit-button { margin-left: auto; }
+.medical-assessment-form { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.medical-assessment-form label { display: grid; gap: 6px; color: var(--text); font-size: 10px; font-weight: 800; }
+.medical-assessment-form label > span { color: var(--muted); font-size: 9px; font-weight: 800; letter-spacing: .045em; text-transform: uppercase; }
+.medical-assessment-form input,
+.medical-assessment-form select,
+.medical-assessment-form textarea { width: 100%; border: 1px solid #DED8D0; border-radius: 9px; padding: 10px 11px; background: #fff; color: var(--text); font: inherit; outline: none; }
+.medical-assessment-form textarea { resize: vertical; min-height: 82px; }
+.medical-assessment-form input:focus,
+.medical-assessment-form select:focus,
+.medical-assessment-form textarea:focus { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
+.medical-form-wide, .medical-form-actions { grid-column: 1 / -1; }
+.medical-form-actions { display: flex; justify-content: flex-end; gap: 9px; }
 .assigned-long-detail { margin-top: 11px; }
 .assigned-long-detail p { margin: 4px 0 0; color: #5F5951; font-size: 10.5px; line-height: 1.55; }
 
@@ -1961,10 +1976,18 @@ body,
 .parent-detail-section h3 span { display: inline-grid; place-items: center; min-width: 23px; height: 23px; padding: 0 6px; border-radius: 999px; background: var(--primary-soft); color: var(--primary); font-size: 9px; }
 .parent-mini-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; }
 .parent-mini-card { display: grid; gap: 5px; padding: 13px; border: 1px solid #EEE9E2; border-radius: 12px; background: #fff; }
+.parent-mini-card.medical-editing { grid-column: 1 / -1; }
 .parent-mini-card strong { color: var(--text); font-size: 11px; }
 .parent-mini-card small { color: var(--muted); font-size: 9px; }
 .parent-mini-card p { margin: 2px 0 4px; color: #625D56; font-size: 9.5px; line-height: 1.45; }
 .parent-mini-card .badge { justify-self: start; }
+.parent-child-card-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; color: var(--primary); }
+.parent-child-card-heading > div { display: grid; gap: 3px; }
+.parent-child-clinical { display: grid; grid-template-columns: auto 1fr; gap: 4px 9px; padding: 8px 0; border-top: 1px solid #F0ECE6; border-bottom: 1px solid #F0ECE6; }
+.parent-child-clinical span { color: var(--muted); font-size: 8.5px; font-weight: 800; text-transform: uppercase; }
+.parent-child-clinical strong { font-size: 9.5px; text-align: right; overflow-wrap: anywhere; }
+.child-medical-edit-button { justify-self: start; }
+.hr-medical-assessment-form { margin-top: 6px; padding-top: 12px; border-top: 1px solid #EEE9E2; }
 .parent-detail-table { min-width: 760px; }
 .parent-account-actions { display: flex; flex-wrap: wrap; gap: 9px; }
 .parent-status-button, .parent-delete-button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 39px; padding: 0 13px; border: 0; border-radius: 10px; font-size: 10px; font-weight: 900; cursor: pointer; }
@@ -2402,6 +2425,11 @@ body,
 .employee-app-shell .assigned-detail-item span,
 .employee-app-shell .assigned-long-detail span { font-size: 11.5px; }
 .employee-app-shell .assigned-detail-item strong { font-size: 13.5px; line-height: 1.55; }
+.employee-app-shell .medical-assessment-form label { font-size: 14px; }
+.employee-app-shell .medical-assessment-form label > span { font-size: 11.5px; }
+.employee-app-shell .medical-assessment-form input,
+.employee-app-shell .medical-assessment-form select,
+.employee-app-shell .medical-assessment-form textarea { font-size: 14px; }
 .employee-app-shell .assigned-long-detail p { font-size: 13.5px; line-height: 1.65; }
 
 /* Attendance */
@@ -2489,6 +2517,8 @@ body,
 .employee-app-shell .parent-mini-card strong { font-size: 15px; }
 .employee-app-shell .parent-mini-card small { font-size: 12.5px; }
 .employee-app-shell .parent-mini-card p { font-size: 13.5px; line-height: 1.65; }
+.employee-app-shell .parent-child-clinical span { font-size: 11.5px; }
+.employee-app-shell .parent-child-clinical strong { font-size: 13.5px; }
 .employee-app-shell .parent-delete-note { font-size: 13px; line-height: 1.6; }
 .employee-app-shell .employee-inline-success,
 .employee-app-shell .employee-inline-error,
@@ -3708,4 +3738,11 @@ body,
 .progress-current-stage span {
   color: #777;
   font-size: 13px;
+}
+
+@media (max-width: 620px) {
+  .medical-assessment-form { grid-template-columns: 1fr; }
+  .medical-form-wide, .medical-form-actions { grid-column: auto; }
+  .medical-form-actions { display: grid; grid-template-columns: 1fr 1fr; }
+  .assigned-medical-title { align-items: flex-start; }
 }
