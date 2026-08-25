@@ -32,8 +32,8 @@ HR Admin:
 | Khulna Inclusive Learning Center    | `ayesha.rahman@gmail.com`  | `Q7@mK2#x`  |
 | Sylhet Child Support Center         | `sanjida.akter@gmail.com`  | `T9@wL5#n`  |
 
-| Organization                        | Service Provider | Email                  | Password    |
-| ----------------------------------- | ---------------- | ---------------------- | ----------- |
+| Organization                        | Service Provider |           Email        |   Password  |
+|                                     |                  |                        |             |
 | Hope Autism Center                  | Nadia Sultana    | `nadia6284@gmail.com`  | `N@4dS7#pL` |
 | Chattogram Child Development Center | Samia Islam      | `samia4068@gmail.com`  | `S#4mI8@vT` |
 | Rajshahi Special Care Foundation    | Rashed Kabir     | `rashed5179@gmail.com` | `R@8sK2#nM` |
@@ -41,7 +41,7 @@ HR Admin:
 | Sylhet Child Support Center         | Tania Akter      | `tania8406@gmail.com`  | `T@5nA9#vK` |
 
 | Organization                        | HR Admin         | Email                    | Password    |
-| ----------------------------------- | ---------------- | ------------------------ | ----------- |
+|                                     |                  |                          |             |
 | Hope Autism Center                  | Fahim Rahman     | `fahim1723@gmail.com`    | `F@6hR8#kP` |
 | Hope Autism Center                  | Jannatul Ferdous | `jannatul2846@gmail.com` | `J#7nF3@xL` |
 | Chattogram Child Development Center | Imran Hossain    | `imran3957@gmail.com`    | `I@5mH9#qR` |
@@ -50,8 +50,8 @@ HR Admin:
 
 
 
-| HR capability                        |         High         |        Medium        | Low |
-| ------------------------------------ | :------------------: | :------------------: | :-: |
+| HR capability                        |         High           |        Medium      | Low |
+|                                      |                        |                    |      |
 | View HR data                         |           Yes          |           Yes      |  Yes |
 | Add/Edit Service Provider            |           Yes          |           Yes      |  No  |
 | Add/Edit HR Administrator            |           Yes          |           No       |  No  |
@@ -68,7 +68,7 @@ HR Admin:
 
 
 ONE-COMMAND START
------------------
+
 From the parent project root, run:
   npm run dev
 
@@ -76,4 +76,3 @@ This starts both:
   Backend  -> http://localhost:5000
   Frontend -> http://localhost:5173
 
-Keep Oracle XE running before starting the project. Press Ctrl+C to stop both.
