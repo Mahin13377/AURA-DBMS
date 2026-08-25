@@ -5,7 +5,15 @@ import { formatDate, progressPercent } from '../utils/parentDisplay'
 
 export default function Progress() {
   const { primaryChild: child, enrollments, attendance, summary, loading, error } = useParentPortal()
-  const progressLabel = summary?.progressLabel || 'Not started'
+  const progressLabel = summary?.progressLabel || 'Not Started'
+  const progressMap = {
+    'Not Started': 0,
+    'Beginning': 25,
+    'Developing': 50,
+    'Improving': 75,
+    'Achieved': 100,
+  }
+  const progressPercentage = progressMap[progressLabel] ?? 0
 
   if (loading) return <section className="panel empty-state"><h3>Loading progress...</h3></section>
   if (error) return <section className="panel empty-state"><h3>Could not load progress</h3><p>{error}</p></section>
@@ -14,7 +22,15 @@ export default function Progress() {
     <>
       <PageHeader eyebrow="DEVELOPMENT" title="Progress" description="Assessment summaries, goals and progress levels recorded by service providers." icon={<Target size={24} />} />
       <div className="progress-overview panel">
-        <div className="progress-ring"><strong>{progressLabel}</strong><span>Latest level</span></div>
+        <div className="progress-summary-indicator">
+          <div className="progress-circle">
+            <strong>{progressPercentage}%</strong>
+          </div>
+          <div className="progress-current-stage">
+            <strong>{progressLabel}</strong>
+            <span>Current stage</span>
+          </div>
+        </div>
         <div className="progress-copy">
           <h2>Assessment Summary</h2>
           <p>{enrollments.some((item) => item.assessmentSummary) ? `Current service assessments for ${child?.name || 'your child'} are shown below.` : `No provider assessment has been recorded for ${child?.name || 'your child'} yet.`}</p>
@@ -27,7 +43,7 @@ export default function Progress() {
           {enrollments.map((item) => (
             <div className="panel" key={item.recordId}>
               <div className="panel-head"><div><h2>{item.service}</h2><p>{item.childName} · {item.organisation}</p></div><StatusBadge>{item.status}</StatusBadge></div>
-              <div className="progress-label"><span>Progress level</span><strong>{item.progressLevel || 'Not started'}</strong></div>
+              <div className="progress-label"><span>Progress level</span><strong>{item.progressLevel || 'Not Started'}</strong></div>
               <ProgressBar value={progressPercent(item.progressLevel)} />
               <div className="snapshot-list compact top-gap">
                 <div><span>Assessment</span><strong>{item.assessmentSummary || 'Not recorded yet'}</strong></div>
@@ -43,7 +59,7 @@ export default function Progress() {
                   </div>
                 ))}
                 {!attendance.some((entry) => Number(entry.recordId) === Number(item.recordId)) && <small>No session activity has been recorded yet.</small>}
-                <small>Progress notes shown above are the latest values stored for this service record; the current schema does not store separate historical progress-note versions.</small>
+                
               </div>
             </div>
           ))}
