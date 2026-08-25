@@ -1,4 +1,4 @@
-import { CreditCard, Download, ReceiptText } from 'lucide-react'
+import { CreditCard, Download, ReceiptText, RefreshCcw } from 'lucide-react'
 import { useState } from 'react'
 import { PageHeader, StatCard, StatusBadge } from '../components/UI'
 import { useParentPortal } from '../contexts/ParentPortalContext'
@@ -37,6 +37,7 @@ export default function Payments() {
 
   const paid = payments.filter((p) => String(p.status).toLowerCase() === 'paid').reduce((a, p) => a + Number(p.amount || 0), 0)
   const pending = payments.filter((p) => String(p.status).toLowerCase() === 'pending').reduce((a, p) => a + Number(p.amount || 0), 0)
+  const refundRequested = payments.filter((p) => String(p.status).toLowerCase() === 'refund requested').reduce((a, p) => a + Number(p.amount || 0), 0)
 
   const pay = async (payment) => {
     const method = methodById[payment.id] || 'Mobile Banking'
@@ -64,9 +65,10 @@ export default function Payments() {
       <PageHeader eyebrow="BILLING" title="Payments" description="After HR assigns a suitable provider and the provider accepts, the service fee appears here as a pending payment." icon={<CreditCard size={24} />} />
       {actionError && <div className="form-message error">{actionError}</div>}
       {success && <div className="form-message success">{success}</div>}
-      <div className="stats-grid two">
+      <div className="stats-grid three">
         <StatCard icon={<CreditCard size={20} />} label="Paid" value={`৳ ${paid}`} helper="Recorded transactions" tone="green" />
         <StatCard icon={<ReceiptText size={20} />} label="Pending" value={`৳ ${pending}`} helper="Needs payment" tone="amber" />
+        <StatCard icon={<RefreshCcw size={20} />} label="Refund Requested" value={`৳ ${refundRequested}`} helper="Waiting for HR review" tone="amber" />
       </div>
       <section className="panel top-gap">
         <div className="panel-head"><div><h2>Payment History</h2><p>Pending payments activate the service after they are recorded as paid.</p></div></div>

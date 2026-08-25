@@ -953,8 +953,8 @@ app.post("/api/parents/:parentId/enrollments", async (req, res) => {
 
 
 
-// Parent can withdraw a service request while it is still waiting for HR/provider action.
-// This uses the existing CHILD_SERVICE_RECORD.STATUS column and does not add any DB object.
+// Parent cancellation is allowed at any point before the service is completed.
+// Provider assignments and payment state are closed in the same transaction.
 app.put("/api/parents/:parentId/enrollments/:recordId/cancel", async (req, res) => {
     const parentId = Number(req.params.parentId);
     const recordId = Number(req.params.recordId);
@@ -973,10 +973,19 @@ app.put("/api/parents/:parentId/enrollments/:recordId/cancel", async (req, res) 
                       WHERE sa.RECORD_ID = csr.RECORD_ID
                         AND UPPER(NVL(sa.STATUS, 'Pending')) IN ('PENDING','ACTIVE')) AS OPEN_ASSIGNMENTS,
                     (SELECT COUNT(*)
+                       FROM SERVICE_ASSIGNMENT sa
+                      WHERE sa.RECORD_ID = csr.RECORD_ID
+                        AND UPPER(NVL(sa.STATUS, 'Pending')) = 'ACTIVE') AS ACCEPTED_ASSIGNMENTS,
+                    (SELECT COUNT(*)
                        FROM PAYS py
                        JOIN PAYMENT p ON p.PAYMENT_ID = py.PAYMENT_ID
                       WHERE py.RECORD_ID = csr.RECORD_ID
-                        AND UPPER(NVL(p.STATUS, 'Pending')) = 'PAID') AS PAID_COUNT
+                        AND UPPER(NVL(p.STATUS, 'Pending')) = 'PAID') AS PAID_COUNT,
+                    (SELECT COUNT(*)
+                       FROM PAYS py
+                       JOIN PAYMENT p ON p.PAYMENT_ID = py.PAYMENT_ID
+                      WHERE py.RECORD_ID = csr.RECORD_ID
+                        AND UPPER(NVL(p.STATUS, 'Pending')) = 'PENDING') AS PENDING_PAYMENT_COUNT
                FROM CHILD_SERVICE_RECORD csr
                JOIN CHILD_PROFILE c ON c.CHILD_ID = csr.CHILD_ID
               WHERE csr.RECORD_ID = :recordId
@@ -990,16 +999,36 @@ app.put("/api/parents/:parentId/enrollments/:recordId/cancel", async (req, res) 
         }
 
         const row = recordResult.rows[0];
-        if (String(row.STATUS || "Pending").toUpperCase() !== "PENDING") {
-            return res.status(409).json({ error: "Only a service request that is still Pending can be withdrawn." });
+        const currentStatus = String(row.STATUS || "Pending").toUpperCase();
+        if (currentStatus === "CANCELLED") {
+            return res.status(409).json({ error: "This service is already cancelled." });
         }
-        if (Number(row.PAID_COUNT || 0) > 0) {
-            return res.status(409).json({ error: "A paid service cannot be withdrawn from the parent portal. Please contact HR." });
-        }
-        if (Number(row.OPEN_ASSIGNMENTS || 0) > 0) {
-            return res.status(409).json({ error: "A provider is already reviewing or has accepted this request. Please contact HR if you need to cancel it." });
+        if (currentStatus === "COMPLETED") {
+            return res.status(409).json({ error: "A completed service cannot be cancelled." });
         }
 
+        await connection.execute(
+            `UPDATE SERVICE_ASSIGNMENT
+                SET STATUS = 'Cancelled'
+              WHERE RECORD_ID = :recordId
+                AND UPPER(NVL(STATUS, 'Pending')) IN ('PENDING','ACTIVE')`,
+            { recordId }
+        );
+        await connection.execute(
+            `UPDATE PAYMENT p
+                SET STATUS = CASE
+                    WHEN UPPER(NVL(p.STATUS, 'Pending')) = 'PAID' THEN 'Refund Requested'
+                    ELSE 'Cancelled'
+                END
+              WHERE UPPER(NVL(p.STATUS, 'Pending')) IN ('PENDING','PAID')
+                AND EXISTS (
+                    SELECT 1
+                      FROM PAYS py
+                     WHERE py.PAYMENT_ID = p.PAYMENT_ID
+                       AND py.RECORD_ID = :recordId
+                )`,
+            { recordId }
+        );
         await connection.execute(
             `UPDATE CHILD_SERVICE_RECORD
                 SET STATUS = 'Cancelled'
@@ -1007,10 +1036,27 @@ app.put("/api/parents/:parentId/enrollments/:recordId/cancel", async (req, res) 
             { recordId }
         );
         await connection.commit();
-        res.json({ message: "Service request withdrawn successfully.", status: "Cancelled" });
+        const hadPaidPayment = Number(row.PAID_COUNT || 0) > 0;
+        const hadPendingPayment = Number(row.PENDING_PAYMENT_COUNT || 0) > 0;
+        const providerAccepted = Number(row.ACCEPTED_ASSIGNMENTS || 0) > 0;
+        const hadAssignment = Number(row.OPEN_ASSIGNMENTS || 0) > 0;
+        const message = hadPaidPayment
+            ? "Service cancelled. The paid charge is now marked Refund Requested for HR review."
+            : providerAccepted
+                ? "Service rejected and cancelled successfully."
+                : hadAssignment
+                    ? "Service request cancelled successfully."
+                    : "Service request withdrawn successfully.";
+        res.json({
+            message,
+            status: "Cancelled",
+            assignmentStatus: hadAssignment ? "Cancelled" : null,
+            paymentStatus: hadPaidPayment ? "Refund Requested" : hadPendingPayment ? "Cancelled" : null,
+            refundRequired: hadPaidPayment
+        });
     } catch (err) {
         if (connection) await connection.rollback();
-        sendWriteError(res, err, "Failed to withdraw service request.");
+        sendWriteError(res, err, "Failed to cancel service.");
     } finally {
         if (connection) await connection.close();
     }
@@ -1043,8 +1089,12 @@ app.put("/api/parents/:parentId/payments/:paymentId/pay", async (req, res) => {
             { outFormat: oracledb.OUT_FORMAT_OBJECT }
         );
         if (!owned.rows.length) return res.status(404).json({ error: "Payment record not found." });
-        if (String(owned.rows[0].STATUS || "Pending").toUpperCase() === "PAID") {
+        const currentPaymentStatus = String(owned.rows[0].STATUS || "Pending").toUpperCase();
+        if (currentPaymentStatus === "PAID") {
             return res.status(409).json({ error: "This payment is already marked as paid." });
+        }
+        if (currentPaymentStatus !== "PENDING") {
+            return res.status(409).json({ error: `This ${String(owned.rows[0].STATUS || "closed").toLowerCase()} payment cannot be paid.` });
         }
 
         const recordId = Number(owned.rows[0].RECORD_ID);

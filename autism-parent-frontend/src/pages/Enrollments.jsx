@@ -33,6 +33,7 @@ function displayStatusFor(item, payment) {
   const recordStatus = String(item.status || '').toUpperCase()
   const paymentStatus = String(payment?.status || '').toUpperCase()
 
+  if (recordStatus === 'CANCELLED' && paymentStatus === 'REFUND REQUESTED') return 'Cancelled · Refund requested'
   if (recordStatus === 'CANCELLED') return 'Cancelled'
   if (recordStatus === 'COMPLETED') return 'Achieved'
   if (recordStatus === 'ACTIVE') return 'Active'
@@ -43,14 +44,24 @@ function displayStatusFor(item, payment) {
   return item.status || 'Unknown'
 }
 
+function cancellationActionFor(item, payment) {
+  const assignmentStatus = String(item.assignmentStatus || '').toUpperCase()
+  const paymentStatus = String(payment?.status || '').toUpperCase()
+  if (paymentStatus === 'PAID') return { label: 'Cancel service', confirmation: `Cancel ${item.service} for ${item.childName}? The paid charge will be marked Refund Requested for HR review.` }
+  if (assignmentStatus === 'ACTIVE') return { label: 'Reject service', confirmation: `Reject and cancel ${item.service} for ${item.childName}? The provider assignment and any pending charge will be cancelled.` }
+  if (item.assignmentId) return { label: 'Cancel request', confirmation: `Cancel the ${item.service} request for ${item.childName}? The provider assignment will also be cancelled.` }
+  return { label: 'Withdraw request', confirmation: `Withdraw the ${item.service} request for ${item.childName}?` }
+}
+
 export default function Enrollments() {
   const { parentId, enrollments, payments, loading, error, refresh } = useParentPortal()
   const [workingId, setWorkingId] = useState(null)
   const [actionError, setActionError] = useState('')
   const [success, setSuccess] = useState('')
 
-  const withdraw = async (item) => {
-    const confirmed = window.confirm(`Withdraw the ${item.service} request for ${item.childName}? This is only available before a provider starts reviewing the request.`)
+  const cancelService = async (item, payment) => {
+    const action = cancellationActionFor(item, payment)
+    const confirmed = window.confirm(action.confirmation)
     if (!confirmed) return
 
     setWorkingId(item.recordId)
@@ -58,7 +69,7 @@ export default function Enrollments() {
     setSuccess('')
     try {
       const result = await cancelParentEnrollment(parentId, item.recordId)
-      setSuccess(result.message || 'Service request withdrawn.')
+      setSuccess(result.message || 'Service cancelled successfully.')
       await refresh()
     } catch (err) {
       setActionError(err.message)
@@ -83,7 +94,8 @@ export default function Enrollments() {
             const displayStatus = displayStatusFor(item, payment)
             const journey = journeyFor(item, payment)
             const recordStatus = String(item.status || '').toUpperCase()
-            const canWithdraw = recordStatus === 'PENDING' && !item.assignmentId && !payment
+            const canCancel = ['PENDING', 'ACTIVE', 'INACTIVE'].includes(recordStatus)
+            const cancellationAction = cancellationActionFor(item, payment)
 
             return (
               <article className="panel enrollment-card service-journey-card" key={item.recordId}>
@@ -100,7 +112,7 @@ export default function Enrollments() {
 
                 <div className="service-journey">
                   {recordStatus === 'CANCELLED' ? (
-                    <div className="service-journey-cancelled"><XCircle size={18} /><div><strong>Request withdrawn</strong><span>This service request is no longer waiting for HR or a provider.</span></div></div>
+                    <div className="service-journey-cancelled"><XCircle size={18} /><div><strong>Service cancelled</strong><span>{String(payment?.status || '').toUpperCase() === 'REFUND REQUESTED' ? 'The paid charge is awaiting HR refund review.' : 'The provider assignment and service are no longer active.'}</span></div></div>
                   ) : journey.map((step, index) => {
                     const previousDone = index === 0 || journey[index - 1].done
                     const isCurrent = !step.done && previousDone
@@ -128,9 +140,9 @@ export default function Enrollments() {
                   {payment && String(payment.status || '').toUpperCase() === 'PENDING' && (
                     <Link className="btn btn-primary" to="/payments"><CreditCard size={15} /> Pay now</Link>
                   )}
-                  {canWithdraw && (
-                    <button className="btn btn-danger-soft" type="button" disabled={workingId === item.recordId} onClick={() => withdraw(item)}>
-                      <XCircle size={15} /> {workingId === item.recordId ? 'Withdrawing…' : 'Withdraw request'}
+                  {canCancel && (
+                    <button className="btn btn-danger-soft" type="button" disabled={workingId === item.recordId} onClick={() => cancelService(item, payment)}>
+                      <XCircle size={15} /> {workingId === item.recordId ? 'Cancelling…' : cancellationAction.label}
                     </button>
                   )}
                 </div>

@@ -234,6 +234,8 @@ export default function HrAssignments() {
                   </> : String(form.status).toUpperCase() === 'DECLINED' ? <>
                     <option>Declined</option>
                     <option>Inactive</option>
+                  </> : String(form.status).toUpperCase() === 'CANCELLED' ? <>
+                    <option>Cancelled</option>
                   </> : <>
                     <option>Pending</option>
                     <option>Inactive</option>

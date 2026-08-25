@@ -499,7 +499,7 @@ app.post("/api/hr/:hrId/parents/:parentId/payments", async (req, res) => {
         if (!canOperateHr(ctx)) return denyHr(res, "Low-permission HR administrators cannot create payment charges.");
 
         const recordResult = await connection.execute(
-            `SELECT csr.RECORD_ID, csr.ORG_SER_ID
+            `SELECT csr.RECORD_ID, csr.ORG_SER_ID, csr.STATUS
                FROM CHILD_SERVICE_RECORD csr
                JOIN CHILD_PROFILE c ON c.CHILD_ID = csr.CHILD_ID
                JOIN ORGANISATION_SERVICE os ON os.ORG_SER_ID = csr.ORG_SER_ID
@@ -511,6 +511,9 @@ app.post("/api/hr/:hrId/parents/:parentId/payments", async (req, res) => {
         );
         if (!recordResult.rows.length) {
             return res.status(404).json({ error: "This service record is not part of your organisation or parent account." });
+        }
+        if (!["PENDING", "ACTIVE"].includes(String(recordResult.rows[0].STATUS || "Pending").toUpperCase())) {
+            return res.status(409).json({ error: "A payment charge cannot be created for a cancelled, inactive or completed service." });
         }
 
         const existingCharge = await connection.execute(
@@ -557,9 +560,19 @@ app.put("/api/hr/:hrId/payments/:paymentId", async (req, res) => {
     const method = cleanText(req.body?.method, 30) || null;
     const paymentDate = cleanText(req.body?.paymentDate, 10) || null;
 
+    const paymentStatuses = {
+        PENDING: "Pending",
+        PAID: "Paid",
+        "REFUND REQUESTED": "Refund Requested",
+        REFUNDED: "Refunded",
+        CANCELLED: "Cancelled"
+    };
+
     if (![hrId, paymentId].every(Number.isFinite)) return res.status(400).json({ error: "Invalid HR or payment id." });
     if (!Number.isFinite(amount) || amount <= 0) return res.status(400).json({ error: "Payment amount must be greater than 0." });
-    if (!["PENDING", "PAID"].includes(statusText.toUpperCase())) return res.status(400).json({ error: "Payment status must be Pending or Paid." });
+    if (!paymentStatuses[statusText.toUpperCase()]) {
+        return res.status(400).json({ error: "Payment status must be Pending, Paid, Refund Requested, Refunded or Cancelled." });
+    }
     if (paymentDate && !validDateText(paymentDate)) return res.status(400).json({ error: "Payment date is invalid." });
 
     let connection;
@@ -580,7 +593,7 @@ app.put("/api/hr/:hrId/payments/:paymentId", async (req, res) => {
         );
         if (!owned.rows.length) return res.status(404).json({ error: "Payment record not found in your organisation." });
 
-        const normalizedStatus = statusText.toUpperCase() === "PAID" ? "Paid" : "Pending";
+        const normalizedStatus = paymentStatuses[statusText.toUpperCase()];
         await connection.execute(
             `UPDATE PAYMENT
                 SET AMOUNT = :amount,

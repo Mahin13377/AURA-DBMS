@@ -1,123 +1,1760 @@
-AURA DBMS API
+AURA DBMS PROJECT - COMPLETE API DOCUMENTATION
+================================================
+
+Project: Autism Unified Resource Access (AURA)
+Backend: Node.js + Express
+Database: Oracle Database 11g Express Edition
+Frontend: React + Vite
+Backend base URL: http://localhost:5000
+Frontend development URL: http://localhost:5173
+Total Express endpoints documented: 66
+
+This document was verified against the actual source code in:
+
+  autism-parent-backend/server.js
+  autism-parent-backend/routes/publicRoutes.js
+  autism-parent-backend/routes/employeeRoutes.js
+  autism-parent-backend/routes/parentRoutes.js
+  autism-parent-backend/routes/providerRoutes.js
+  autism-parent-backend/routes/hrRoutes.js
+  autism-parent-frontend/src/utils/parentApi.js
+  autism-parent-frontend/src/utils/employeeApi.js
 
 
+1. WHAT AN API DOES IN THIS PROJECT
+====================================
 
-ROUTE MOUNTING (server.js)
+The React frontend does not connect directly to Oracle. It sends HTTP requests
+to the Express backend. The backend validates the request, runs SQL using the
+oracledb package, commits or rolls back database changes, and returns JSON.
 
-app.use(cors({ origin: “http://localhost:5173” }));
-app.use(express.json());
+Request flow:
 
-// Keep server.js focused on application setup. Feature routes live in
-routes/. registerPublicRoutes(app); registerEmployeeRoutes(app);
-registerProviderRoutes(app); registerHrRoutes(app);
-registerParentRoutes(app);
+  React page
+      -> parentApi.js or employeeApi.js
+      -> HTTP request to http://localhost:5000
+      -> Express route
+      -> Oracle SQL query/transaction
+      -> JSON response
+      -> React page updates the interface
 
-app.listen(PORT, ()
+Example:
 
-FILE: routes/employeeRoutes.js
-
-No standard router definitions detected.
-
-FILE: routes/publicRoutes.js
-
-No standard router definitions detected.
-
-FILE: routes/hrRoutes.js
-
-No standard router definitions detected.
-
-FILE: routes/providerRoutes.js
-
-No standard router definitions detected.
-
-FILE: routes/parentRoutes.js
-
-No standard router definitions detected.
-
-FRONTEND API USAGE SEARCH
-
-FILE: utils/parentApi.js const response = await
-fetch(${API_BASE}${path}, { return request(/api/services${suffix})
-return request(‘/api/parents/register’, { return
-request(‘/api/parents/login’, { return
-request(/api/parents/${parentId}/portal) return
-request(/api/parents/${parentId}/notifications) return
-request(/api/parents/${parentId}/profile, { return
-request(/api/parents/${parentId}/children, { return
-request(/api/parents/${parentId}/children/${childId}, { return
-request(/api/parents/${parentId}/enrollments, { return
-request(/api/parents/${parentId}/enrollments/${recordId}/cancel, {
-return request(/api/parents/${parentId}/payments/${paymentId}/pay, {
-return request(/api/parents/${parentId}/referrals/${referralId}, {
-return request(/api/parents/${parentId}/emergency-contacts, { return
-request(/api/parents/${parentId}/emergency-contacts/${encodeURIComponent(oldContact)},
-{ return
-request(/api/parents/${parentId}/emergency-contacts/${encodeURIComponent(contact)},
-{ return request(/api/parents/${parentId}/password, {
-
-FILE: utils/employeeApi.js const response = await
-fetch(${API_BASE}${path}, { return request(‘/api/employees/login’, {
-return request(/api/hr/${employeeId}/dashboard) return
-request(/api/providers/${employeeId}/dashboard) return
-request(/api/providers/${employeeId}/children) return
-request(/api/hr/${hrId}/notifications) return
-request(/api/providers/${employeeId}/notifications) return
-request(/api/providers/${employeeId}/assignments/${assignmentId}/respond,
-{ return request(/api/providers/${employeeId}/attendance) return
-request(/api/providers/${employeeId}/attendance, { return
-request(/api/providers/${employeeId}/attendance, { return
-request(/api/providers/${employeeId}/progress) return
-request(/api/providers/${employeeId}/progress/${recordId}, { return
-request(/api/providers/${employeeId}/schedule) return
-request(/api/employees/${employeeId}/profile) return
-request(/api/employees/${employeeId}/profile, { return
-request(/api/hr/${hrId}/employees) return
-request(/api/hr/${hrId}/employees, { return
-request(/api/hr/${hrId}/employees/${employeeId}, { return
-request(/api/hr/${hrId}/employees/${employeeId}/status, { return
-request(/api/hr/${hrId}/employees/${employeeId}, { return
-request(/api/hr/${hrId}/providers) return
-request(/api/hr/${hrId}/services) return
-request(/api/hr/${hrId}/services, { return
-request(/api/hr/${hrId}/services/${serviceId}, { return
-request(/api/hr/${hrId}/assignments) return
-request(/api/hr/${hrId}/assignments, { return
-request(/api/hr/${hrId}/assignments/${assignmentId}, { return
-request(/api/hr/${hrId}/referrals) return
-request(/api/hr/${hrId}/referrals, { return
-request(/api/hr/${hrId}/referrals/${referralId}, { return
-request(/api/hr/${hrId}/schedules) return
-request(/api/hr/${hrId}/schedules, { return
-request(/api/hr/${hrId}/schedules/${scheduleId}, { return
-request(/api/hr/${hrId}/organisation) return
-request(/api/hr/${hrId}/organisation, { return
-request(/api/hr/${hrId}/parents) return
-request(/api/hr/${hrId}/parents/${parentId}) return
-request(/api/hr/${hrId}/parents/${parentId}/status, { return
-request(/api/hr/${hrId}/parents/${parentId}, { return
-request(/api/hr/${hrId}/parents/${parentId}/children/${childId}/status,
-{ return request(/api/hr/${hrId}/parents/${parentId}/payments, { return
-request(/api/hr/${hrId}/payments/${paymentId}, { return
-request(/api/hr/${hrId}/organisation/facilities, { return
-request(/api/hr/${hrId}/organisation/facilities/${facilityId}, { return
-request(/api/hr/${hrId}/organisation/facilities/${facilityId}, {
+  HrParents.jsx
+      -> updateHrChildMedical(hrId, childId, medical)
+      -> PUT /api/hr/:hrId/children/:childId/medical
+      -> UPDATE CHILD_PROFILE using MEDICAL_INFO_TYPE
+      -> { "message": "Child medical assessment updated." }
 
 
-MEDICAL ADT WORKFLOW
+2. SERVER CONFIGURATION
+========================
 
-HR/Admin
-PUT /api/hr/:hrId/children/:childId/medical
-Frontend: pages/HrParents.jsx
-API helper: utils/employeeApi.js -> updateHrChildMedical()
-Access: Medium/High active HR only
+server.js performs the following work:
 
-Service Provider
+  - Creates the Express application.
+  - Allows requests from http://localhost:5173 using CORS.
+  - Uses express.json() to read JSON request bodies.
+  - Registers public, employee, provider, HR and parent routes.
+  - Uses PORT from .env, or port 5000 by default.
+
+All frontend API requests use this base address:
+
+  http://localhost:5000
+
+Every request that contains a JSON body sends:
+
+  Content-Type: application/json
+
+The shared frontend request functions parse the JSON response. For a non-2xx
+response, they throw data.error as a JavaScript Error for the page to display.
+
+
+3. IMPORTANT CURRENT SECURITY BEHAVIOUR
+========================================
+
+The current project has login checking but does not issue a JWT, session cookie
+or API token. The frontend stores the logged-in identity locally and sends the
+parentId, employeeId or hrId in the URL. Backend routes perform ownership,
+organisation, role and permission checks where implemented.
+
+This is acceptable for a local academic demonstration, but it is not sufficient
+for a public production system. A user could try changing an ID in a request.
+A production version should use password hashing, authenticated server sessions
+or JWTs, and authorization derived from the authenticated identity rather than
+trusting an ID supplied by the browser.
+
+Passwords are currently compared with APP_USER.PASSWORD as plain values. A
+production system must store salted password hashes, not plaintext passwords.
+
+New numeric IDs are usually generated with MAX(id) + 1. This is understandable
+for an Oracle 11g class project, but concurrent production requests could create
+the same ID. Oracle SEQUENCE objects would be safer in production.
+
+
+4. COMMON REQUEST AND RESPONSE RULES
+=====================================
+
+Path parameter:
+  A value written as :parentId, :employeeId or :childId is taken from the URL.
+
+Query parameter:
+  A value after ? in the URL. Example: /api/services?parentId=5001.
+
+Request body:
+  JSON sent by POST or PUT.
+
+Date format:
+  YYYY-MM-DD, for example 2026-08-26.
+
+Common success codes:
+  200 OK       - successful GET, PUT or DELETE
+  201 Created  - a new record was successfully created
+
+Common error codes:
+  400 Bad Request   - missing, malformed or invalid input
+  401 Unauthorized  - login credentials are incorrect
+  403 Forbidden     - identity exists but lacks permission/ownership
+  404 Not Found     - requested database record was not found
+  409 Conflict      - duplicate record or invalid workflow state
+  500 Server Error  - database or unexpected backend failure
+
+Common validations:
+
+  Email: normal email structure is required.
+  Phone: exactly 11 digits and must start with 01.
+  NID: exactly 10, 13 or 17 digits.
+  Gender: Male or Female.
+  Password: at least 5 characters.
+  Blood group: A+, A-, B+, B-, AB+, AB-, O+, or O-.
+  Severity: Not Applicable, Level 1 - Mild, Level 2 - Moderate,
+            or Level 3 - High support.
+
+Database write routes normally use transactions:
+
+  success -> connection.commit()
+  failure -> connection.rollback()
+
+sendWriteError() translates common Oracle errors into understandable API errors,
+including duplicate values, missing required fields, values that are too long,
+constraint failures, missing related records and referenced-record conflicts.
+
+
+5. HR PERMISSION MODEL
+=======================
+
+High HR:
+  - Full employee and HR administrator management.
+  - Create/edit organisation services.
+  - Edit organisation information.
+  - Manage organisation facilities.
+  - Permanently delete parent or employee accounts.
+  - All Medium operations.
+
+Medium HR:
+  - Manage service providers and ordinary employee information.
+  - Change parent and child status.
+  - Create/edit payment charges.
+  - Manage assignments and schedules.
+  - Update child medical assessment.
+  - Can manage referrals only when REFERRAL_AUTHORITY is Authorized.
+
+Low HR:
+  - Read-only access for most management areas.
+
+The backend also prevents deletion/deactivation/demotion of the last active High
+HR administrator in an organisation.
+
+
+6. ORACLE ADT USED BY MEDICAL APIS
+===================================
+
+MEDICAL_INFO_TYPE contains:
+
+  DIAGNOSIS_TYPE   VARCHAR2(100)
+  BLOOD_GROUP      VARCHAR2(10)
+  MEDICAL_HISTORY  VARCHAR2(500)
+
+CHILD_PROFILE stores one MEDICAL_INFO object of this type. Severity remains in
+CHILD_PROFILE.SEVERITY_LEVEL.
+
+Parent child create/update APIs can supply all three ADT attributes. HR and
+provider medical-assessment APIs update diagnosis and medical history while
+preserving the existing blood group:
+
+  MEDICAL_INFO_TYPE(
+      :diagnosisType,
+      c.MEDICAL_INFO.BLOOD_GROUP,
+      :medicalHistory
+  )
+
+
+7. PUBLIC APIs - routes/publicRoutes.js (4 ENDPOINTS)
+=====================================================
+
+PUBLIC-01
+GET /
+
+Purpose:
+  Health check for the Express application.
+
+Input:
+  None.
+
+Success response:
+  { "message": "Autism Unified Resource Access backend is running!" }
+
+Database:
+  No database query.
+
+
+PUBLIC-02
+GET /api/db-test
+
+Purpose:
+  Tests whether the backend can connect to Oracle and reports the connected
+  schema user.
+
+Input:
+  None.
+
+Database:
+  SELECT USER FROM DUAL
+
+Success response:
+  { "connected": true, "user": "MAHIN_AURA" }
+
+Failure response:
+  500 with { "connected": false, "error": "Database connection failed" }
+
+
+PUBLIC-03
+GET /api/organisations
+
+Purpose:
+  Returns all organisations for public selection/display.
+
+Input:
+  None.
+
+Database:
+  Reads ORGANISATION.
+
+Response fields:
+  ORG_ID, NAME, OFFICIAL_EMAIL, CONTACT, OPERATING_HOUR.
+
+
+PUBLIC-04
+GET /api/services
+GET /api/services?parentId={parentId}
+
+Frontend function:
+  getServices(parentId)
+
+Purpose:
+  Returns the public service catalogue with organisation, location, capacity,
+  availability and facility information. When parentId is supplied, services
+  are ranked as Same area, Same district, then Other district.
+
+Optional query:
+  parentId - numeric parent ID used only for location-based ranking.
+
+Database:
+  Reads PARENT, LOCATION, ORGANISATION_SERVICE, ORGANISATION,
+  CHILD_SERVICE_RECORD and ORGANISATION_FACILITY.
+
+Each returned service includes:
+  id, organisationId, organisation, service, description, district, area,
+  location, locationPriority, proximityLabel, ageGroup, fee, duration,
+  capacity, activeEnrollments, available, phone, email, operatingHour,
+  facilities.
+
+Important calculation:
+  available = capacity - number of Pending/Active child service records.
+
+
+8. SHARED EMPLOYEE APIs - routes/employeeRoutes.js (3 ENDPOINTS)
+================================================================
+
+EMPLOYEE-01
+POST /api/employees/login
+
+Frontend function:
+  loginEmployee(email, password)
+
+Purpose:
+  Authenticates an HR administrator or service provider. Role is detected from
+  the database; the user does not choose a role during login.
+
+Body:
+  {
+    "email": "employee@example.com",
+    "password": "password"
+  }
+
+Database:
+  Reads APP_USER, EMPLOYEE, ORGANISATION, HR_ADMIN and SERVICE_PROVIDER.
+
+Success response contains:
+  employeeId, name, email, phone, orgId, organisation, employeeStatus, role,
+  plus HR fields (department, permissionLevel, referralAuthority, status) or
+  provider field (specialization).
+
+Rules:
+  - Employee and HR status must be Active.
+  - Role must exist in HR_ADMIN or SERVICE_PROVIDER.
+  - Incorrect credentials return 401.
+
+
+EMPLOYEE-02
+GET /api/employees/:employeeId/profile
+
+Frontend function:
+  getEmployeeProfile(employeeId)
+
+Purpose:
+  Loads the shared employee profile and its role-specific fields.
+
+Path:
+  employeeId - APP_USER/EMPLOYEE identifier.
+
+Database:
+  Reads APP_USER, EMPLOYEE, ORGANISATION, HR_ADMIN and SERVICE_PROVIDER.
+
+Success response:
+  { "profile": { ...database profile fields..., "ROLE": "HR_ADMIN" } }
+  ROLE can be HR_ADMIN, SERVICE_PROVIDER or EMPLOYEE.
+
+
+EMPLOYEE-03
+PUT /api/employees/:employeeId/profile
+
+Frontend function:
+  updateEmployeeProfile(employeeId, profile)
+
+Purpose:
+  Lets an employee update basic account information. Role-specific HR/provider
+  fields are not changed by this endpoint.
+
+Body:
+  {
+    "name": "Updated Name",
+    "email": "updated@example.com",
+    "phone": "01XXXXXXXXX",
+    "password": "optional-new-password"
+  }
+
+Database:
+  Updates APP_USER. NVL keeps the existing password when password is omitted.
+
+Success response:
+  { "message": "Profile updated successfully." }
+
+
+9. PARENT APIs - routes/parentRoutes.js (15 ENDPOINTS)
+======================================================
+
+Parent status guard:
+  After login, every /api/parents/:parentId/... route checks that the parent
+  exists and PARENT.STATUS is Active. Deactivated accounts immediately receive
+  403, even if the browser still contains an older local login session.
+
+
+PARENT-01
+POST /api/parents/register
+
+Frontend function:
+  registerParent(payload)
+
+Purpose:
+  Creates the APP_USER and PARENT records, resolves/creates the LOCATION row,
+  and stores the first emergency contact in one transaction.
+
+Body:
+  {
+    "name": "Parent Name",
+    "email": "parent@example.com",
+    "phone": "01XXXXXXXXX",
+    "emergencyContact": "01XXXXXXXXX",
+    "nid": "10, 13 or 17 digit NID",
+    "gender": "Male or Female",
+    "relationship": "Father/Mother/Guardian",
+    "occupation": "optional",
+    "district": "Dhaka",
+    "area": "Badda",
+    "password": "minimum 5 characters"
+  }
+
+Database writes:
+  APP_USER, LOCATION when needed, PARENT, PARENT_EMERGENCY_CONTACT.
+
+Success:
+  201 with message, created parent object and hasChild: false.
+
+Conflicts:
+  Duplicate email or NID returns 409.
+
+
+PARENT-02
+POST /api/parents/login
+
+Frontend function:
+  loginParentAccount(identifier, password)
+
+Purpose:
+  Authenticates a parent using either exact name or email, checks account
+  status, returns profile/location information and reports whether children
+  already exist.
+
+Body:
+  {
+    "identifier": "parent name or email",
+    "password": "password"
+  }
+
+Database:
+  Reads APP_USER, PARENT, LOCATION and CHILD_PROFILE.
+
+Success:
+  { "parent": {...}, "hasChild": true/false }
+
+
+PARENT-03
+GET /api/parents/:parentId/notifications
+
+Frontend function:
+  getParentNotifications(parentId)
+
+Purpose:
+  Builds workflow notifications dynamically. There is no NOTIFICATION table.
+  Messages are derived from service, assignment and payment status.
+
+Possible notification types:
+  SERVICE_COMPLETED, SERVICE_UPDATED, SERVICE_ACTIVE, PAYMENT_DUE,
+  PROVIDER_ACCEPTED, PROVIDER_ASSIGNED, PROVIDER_DECLINED, SERVICE_PENDING.
+
+Database:
+  Reads CHILD_SERVICE_RECORD, CHILD_PROFILE, ORGANISATION_SERVICE,
+  ORGANISATION, SERVICE_ASSIGNMENT, APP_USER, PAYS and PAYMENT.
+
+Success:
+  { "count": number, "notifications": [...] }
+
+
+PARENT-04
+GET /api/parents/:parentId/portal
+
+Frontend function:
+  getParentPortal(parentId)
+
+Purpose:
+  Loads the complete parent portal using several Oracle queries.
+
+Database:
+  Reads APP_USER, PARENT, LOCATION, PARENT_EMERGENCY_CONTACT, CHILD_PROFILE,
+  CHILD_SERVICE_RECORD, ORGANISATION_SERVICE, ORGANISATION,
+  SERVICE_ASSIGNMENT, SERVICE_PROVIDER, SCHEDULE, ATTENDANCE, PAYS, PAYMENT
+  and REFERRAL.
+
+Success response sections:
+  parent              - parent profile and location
+  emergencyContacts   - array of phone numbers
+  children            - all child profiles including MEDICAL_INFO attributes
+  primaryChild        - first active/prioritized child
+  enrollments         - services, provider, schedule, progress and counts
+  attendance          - session dates and status
+  payments            - payment details
+  referrals           - referral details
+  summary              - child/enrollment counts, progress and pending amount
+
+
+PARENT-05
+PUT /api/parents/:parentId/profile
+
+Frontend function:
+  updateParentProfile(parentId, payload)
+
+Purpose:
+  Updates parent account/profile information and resolves the selected location.
+
+Body:
+  {
+    "name": "Parent Name",
+    "email": "parent@example.com",
+    "phone": "01XXXXXXXXX",
+    "gender": "Male or Female",
+    "relationship": "Father/Mother/Guardian",
+    "occupation": "optional",
+    "district": "Dhaka",
+    "area": "Badda"
+  }
+
+Database writes:
+  APP_USER, PARENT and possibly LOCATION.
+
+Success:
+  Message plus updated parent data.
+
+
+PARENT-06
+POST /api/parents/:parentId/emergency-contacts
+
+Frontend function:
+  addEmergencyContact(parentId, contact)
+
+Body:
+  { "contact": "01XXXXXXXXX" }
+
+Purpose/Database:
+  Adds a PARENT_EMERGENCY_CONTACT record owned by the parent.
+
+Success:
+  201 with "Emergency contact added successfully."
+
+
+PARENT-07
+PUT /api/parents/:parentId/emergency-contacts/:oldContact
+
+Frontend function:
+  updateEmergencyContact(parentId, oldContact, contact)
+
+Body:
+  { "contact": "01XXXXXXXXX" }
+
+Purpose/Database:
+  Replaces one matching PARENT_EMERGENCY_CONTACT value. The old contact is URL
+  encoded by the frontend.
+
+
+PARENT-08
+DELETE /api/parents/:parentId/emergency-contacts/:contact
+
+Frontend function:
+  deleteEmergencyContact(parentId, contact)
+
+Purpose/Database:
+  Removes the matching PARENT_EMERGENCY_CONTACT row. The contact is URL encoded.
+
+
+PARENT-09
+PUT /api/parents/:parentId/password
+
+Frontend function:
+  changeParentPassword(parentId, password)
+
+Body:
+  { "password": "new-password" }
+
+Purpose/Database:
+  Updates APP_USER.PASSWORD only when the APP_USER row belongs to a PARENT.
+  Minimum length is 5 characters.
+
+
+PARENT-10
+POST /api/parents/:parentId/children
+
+Frontend function:
+  createChild(parentId, payload)
+
+Purpose:
+  Creates a child profile. Diagnosis, blood group and medical history are built
+  as an Oracle MEDICAL_INFO_TYPE object.
+
+Body:
+  {
+    "name": "Child Name",
+    "dateOfBirth": "YYYY-MM-DD",
+    "gender": "Male or Female",
+    "bloodGroup": "B+",
+    "diagnosisType": "Autism Spectrum Disorder",
+    "severityLevel": "Level 2 - Moderate",
+    "communicationType": "Verbal/Non-verbal/etc.",
+    "medicalHistory": "Medical history text",
+    "specialNeed": "Optional special need"
+  }
+
+Database:
+  Inserts CHILD_PROFILE with STATUS='Active', REGISTRATION_DATE=SYSDATE and
+  MEDICAL_INFO_TYPE(diagnosisType, bloodGroup, medicalHistory).
+
+Success:
+  201 with message and childId.
+
+
+PARENT-11
+PUT /api/parents/:parentId/children/:childId
+
+Frontend function:
+  updateChild(parentId, childId, payload)
+
+Purpose:
+  Updates a child only when CHILD_PROFILE.PARENT_ID matches the parent. It
+  reconstructs the complete MEDICAL_INFO_TYPE object from the supplied values.
+
+Body:
+  Same fields and validation as PARENT-10.
+
+Database:
+  Updates CHILD_PROFILE.
+
+
+PARENT-12
+POST /api/parents/:parentId/enrollments
+
+Frontend function:
+  requestEnrollment(parentId, childId, serviceId)
+
+Body:
+  { "childId": 5038, "serviceId": 2001 }
+
+Purpose:
+  Creates a Pending child service request for HR review.
+
+Database:
+  Reads ORGANISATION_SERVICE and CHILD_SERVICE_RECORD; inserts
+  CHILD_SERVICE_RECORD with progress "Not started" and status "Pending".
+
+Rules:
+  - Child must belong to the parent.
+  - Service must exist.
+  - No duplicate Pending/Active request for the same child/service.
+  - Service capacity must not be full.
+
+Success:
+  201 with message and recordId.
+
+
+PARENT-13
+PUT /api/parents/:parentId/enrollments/:recordId/cancel
+
+Frontend function:
+  cancelParentEnrollment(parentId, recordId)
+
+Body:
+  None.
+
+Purpose:
+  Cancels a requested or active service by setting CHILD_SERVICE_RECORD.STATUS
+  to Cancelled and closing every Pending/Active provider assignment in the same
+  transaction.
+
+Rules:
+  - Record must belong to the parent's child.
+  - Parent may cancel before assignment, while provider acceptance is pending,
+    after provider acceptance, or after payment/service activation.
+  - A completed service cannot be cancelled.
+  - A Pending payment is changed to Cancelled.
+  - A Paid payment is changed to Refund Requested for HR review; this endpoint
+    does not claim that money has already been refunded.
+
+Success response includes:
+  status: Cancelled, assignmentStatus: Cancelled, paymentStatus when relevant,
+  and refundRequired: true/false.
+
+
+PARENT-14
+PUT /api/parents/:parentId/payments/:paymentId/pay
+
+Frontend function:
+  payParentPayment(parentId, paymentId, method)
+
+Body:
+  { "method": "Mobile Banking" }
+
+Allowed methods:
+  Mobile Banking, Bank Transfer, Cash.
+
+Purpose:
+  Marks the parent's PAYMENT as Paid, records method/date and activates the
+  linked CHILD_SERVICE_RECORD.
+
+Rules:
+  Payment must belong to the parent, must still be Pending, and an assigned
+  provider must already have accepted the service. Cancelled, Refund Requested
+  and Refunded charges cannot be paid again.
+
+
+PARENT-15
+PUT /api/parents/:parentId/referrals/:referralId
+
+Frontend function:
+  respondToReferral(parentId, referralId, action)
+
+Body:
+  { "action": "Accept" }
+
+Allowed actions:
+  Accept or Decline.
+
+Purpose:
+  Changes REFERRAL.STATUS to Accepted or Declined only when the referral's child
+  belongs to the parent.
+
+
+10. SERVICE PROVIDER APIs - routes/providerRoutes.js (11 ENDPOINTS)
+==================================================================
+
+PROVIDER-01
+GET /api/providers/:employeeId/dashboard
+
+Frontend function:
+  getProviderDashboard(employeeId)
+
+Purpose:
+  Loads provider profile, organisation, specialization, dashboard counts,
+  schedule and assignments.
+
+Database:
+  Reads APP_USER, EMPLOYEE, SERVICE_PROVIDER, ORGANISATION,
+  SERVICE_ASSIGNMENT, CHILD_SERVICE_RECORD, CHILD_PROFILE,
+  ORGANISATION_SERVICE, SCHEDULE and ATTENDANCE.
+
+Success response:
+  { "profile": {...}, "stats": {...}, "schedule": [...], "assignments": [...] }
+
+
+PROVIDER-02
+GET /api/providers/:employeeId/notifications
+
+Frontend function:
+  getProviderNotifications(employeeId)
+
+Purpose:
+  Returns notification objects derived from Pending SERVICE_ASSIGNMENT rows.
+  No NOTIFICATION table is used.
+
+Success:
+  { "count": number, "notifications": [...] }
+
+
+PROVIDER-03
+PUT /api/providers/:employeeId/assignments/:assignmentId/respond
+
+Frontend function:
+  respondToProviderAssignment(employeeId, assignmentId, action)
+
+Body:
+  { "action": "Accept" }
+
+Allowed actions:
+  Accept or Decline.
+
+Purpose:
+  Lets only the selected active provider respond to a Pending assignment.
+
+Decline workflow:
+  SERVICE_ASSIGNMENT.STATUS becomes Declined. The child service stays available
+  for HR reassignment.
+
+Accept workflow:
+  SERVICE_ASSIGNMENT.STATUS becomes Active. For a paid service, the API creates
+  a Pending PAYMENT and PAYS link if none exists. The service becomes Active
+  immediately only when it is free or already paid; otherwise it stays Pending
+  until payment.
+
+Success response includes:
+  message, status, paymentCreated and paymentRequired.
+
+
+PROVIDER-04
+GET /api/providers/:employeeId/children
+
+Frontend function:
+  getProviderAssignedChildren(employeeId)
+
+Purpose:
+  Loads every child/service assignment for the provider, including child ADT
+  medical data, service information, progress and attendance count.
+
+Database:
+  Reads SERVICE_PROVIDER, SERVICE_ASSIGNMENT, CHILD_SERVICE_RECORD,
+  CHILD_PROFILE, ORGANISATION_SERVICE, ORGANISATION and ATTENDANCE.
+
+Success:
+  { "children": [...] }
+
+
+PROVIDER-05
+GET /api/providers/:employeeId/attendance
+
+Frontend function:
+  getProviderAttendance(employeeId)
+
+Purpose:
+  Loads active child/service records available for attendance entry and all
+  existing attendance rows belonging to the provider's assigned records.
+
+Success response:
+  {
+    "assignedRecords": [...],
+    "attendance": [...]
+  }
+
+
+PROVIDER-06
+POST /api/providers/:employeeId/attendance
+
+Frontend function:
+  createProviderAttendance(employeeId, attendance)
+
+Body:
+  {
+    "recordId": 3001,
+    "sessionDate": "YYYY-MM-DD",
+    "status": "Present"
+  }
+
+Allowed status:
+  Present, Absent or Late.
+
+Purpose:
+  Inserts one ATTENDANCE row.
+
+Rules:
+  - Provider, assignment and service record must all be Active.
+  - The same record/date combination cannot be inserted twice.
+  - A duplicate returns 409 and must be edited instead.
+
+Success:
+  201 with message and attendance object.
+
+
+PROVIDER-07
+PUT /api/providers/:employeeId/attendance
+
+Frontend function:
+  updateProviderAttendance(employeeId, attendance)
+
+Body:
+  Same as PROVIDER-06.
+
+Purpose:
+  Updates ATTENDANCE.STATUS for an existing record/date combination.
+
+Rules:
+  The provider must still have an Active assignment and service record.
+
+
+PROVIDER-08
+GET /api/providers/:employeeId/progress
+
+Frontend function:
+  getProviderProgress(employeeId)
+
+Purpose:
+  Loads active assigned service records available for progress updates. It also
+  returns diagnosis, severity, service information and attendance totals.
+
+Success:
+  { "progressRecords": [...] }
+
+
+PROVIDER-09
+PUT /api/providers/:employeeId/progress/:recordId
+
+Frontend function:
+  updateProviderProgress(employeeId, recordId, progress)
+
+Body:
+  {
+    "assessmentSummary": "Maximum 500 characters",
+    "serviceGoal": "Maximum 300 characters",
+    "progressLevel": "Maximum 50 characters",
+    "status": "Active",
+    "lastSession": "YYYY-MM-DD"
+  }
+
+Allowed record status:
+  Active, Completed or Inactive.
+
+Purpose:
+  Updates ASSESSMENT_SUMMARY, SERVICE_GOAL, PROGRESS_LEVEL, STATUS and
+  LAST_SESSION in CHILD_SERVICE_RECORD.
+
+Rule:
+  Only the actively assigned provider can update the record.
+
+
+PROVIDER-10
+GET /api/providers/:employeeId/schedule
+
+Frontend function:
+  getProviderSchedule(employeeId)
+
+Purpose:
+  Returns provider identity plus the complete weekly schedule, ordered from
+  Saturday through Friday and then by start time.
+
+Success:
+  { "provider": {...}, "schedule": [...] }
+
+
+PROVIDER-11
 PUT /api/providers/:employeeId/children/:childId/medical
-Frontend: pages/AssignedChildren.jsx
-API helper: utils/employeeApi.js -> updateProviderChildMedical()
-Access: provider must have an Active assignment for the child
 
-Oracle storage
-CHILD_PROFILE.MEDICAL_INFO MEDICAL_INFO_TYPE
-Attributes: DIAGNOSIS_TYPE, BLOOD_GROUP, MEDICAL_HISTORY
-Severity remains in CHILD_PROFILE.SEVERITY_LEVEL.
+Frontend function:
+  updateProviderChildMedical(employeeId, childId, medical)
+
+Body:
+  {
+    "diagnosisType": "Diagnosis or null",
+    "severityLevel": "AURA severity option or null",
+    "medicalHistory": "Maximum 500 characters or null"
+  }
+
+Purpose:
+  Updates diagnosis, severity and medical history for a child while preserving
+  MEDICAL_INFO.BLOOD_GROUP.
+
+Authorization:
+  The provider must have an Active SERVICE_ASSIGNMENT linked through
+  CHILD_SERVICE_RECORD to this child. Otherwise the API returns 403.
+
+Database:
+  Updates CHILD_PROFILE using MEDICAL_INFO_TYPE.
+
+
+11. HR ADMIN APIs - routes/hrRoutes.js (33 ENDPOINTS)
+=====================================================
+
+All HR APIs first resolve HR context from HR_ADMIN and EMPLOYEE. The HR account
+and employee account must both be Active. Organisation-scoped operations use
+the ORG_ID returned by that context.
+
+
+HR-01
+GET /api/hr/:employeeId/dashboard
+
+Frontend function:
+  getHrDashboard(employeeId)
+
+Purpose:
+  Loads HR profile/organisation, summary counts, recent staff and recent
+  referrals. Dashboard counts include employees, providers, services, pending
+  referrals, new service requests, pending provider responses and declined
+  assignments that require reassignment.
+
+Success:
+  { "profile": {...}, "stats": {...}, "recentStaff": [...], "referrals": [...] }
+
+
+HR-02
+GET /api/hr/:hrId/notifications
+
+Frontend function:
+  getHrNotifications(hrId)
+
+Purpose:
+  Derives notifications for Pending parent service requests that currently have
+  no Pending/Active assignment. A previous Declined assignment changes the type
+  to REASSIGNMENT.
+
+Success:
+  { "count": number, "notifications": [...] }
+
+
+HR-03
+GET /api/hr/:hrId/parents
+
+Frontend function:
+  getHrParents(hrId)
+
+Purpose:
+  Returns all AURA parent accounts with child, enrollment, payment and referral
+  counts. Parent accounts are platform-wide rather than limited to one
+  organisation.
+
+Success:
+  { "parents": [...], "canDelete": true/false }
+
+
+HR-04
+GET /api/hr/:hrId/parents/:parentId
+
+Frontend function:
+  getHrParentDetails(hrId, parentId)
+
+Purpose:
+  Loads one parent's profile, contacts, children (including ADT medical data),
+  enrollments, payments and referrals.
+
+Success also returns:
+  organisationId, canManagePayments, canManageChildren and canDelete.
+
+
+HR-05
+PUT /api/hr/:hrId/parents/:parentId/status
+
+Frontend function:
+  updateHrParentStatus(hrId, parentId, status)
+
+Body:
+  { "status": "Active" }
+
+Allowed status:
+  Active or Inactive.
+
+Purpose:
+  Activates/deactivates PARENT.STATUS.
+
+Permission:
+  Medium or High HR. Low HR is read-only.
+
+
+HR-06
+PUT /api/hr/:hrId/parents/:parentId/children/:childId/status
+
+Frontend function:
+  updateHrChildStatus(hrId, parentId, childId, status)
+
+Body:
+  { "status": "Inactive" }
+
+Purpose:
+  Updates CHILD_PROFILE.STATUS only when the child belongs to the specified
+  parent.
+
+Permission:
+  Medium or High HR.
+
+
+HR-07
+POST /api/hr/:hrId/parents/:parentId/payments
+
+Frontend function:
+  createHrPayment(hrId, parentId, payment)
+
+Body:
+  {
+    "recordId": 3001,
+    "amount": 2500,
+    "status": "Pending",
+    "method": null,
+    "paymentDate": null
+  }
+
+Purpose:
+  Creates PAYMENT and PAYS records for one child service record.
+
+Rules:
+  - Amount must be greater than zero.
+  - Status must be Pending or Paid.
+  - Record must belong to the parent and HR organisation's service.
+  - Only one payment charge can be linked to a service record.
+  - A new charge cannot be created for a Cancelled, Inactive or Completed
+    service record.
+
+Permission:
+  Medium or High HR.
+
+Success:
+  201 with message and paymentId.
+
+
+HR-08
+PUT /api/hr/:hrId/payments/:paymentId
+
+Frontend function:
+  updateHrPayment(hrId, paymentId, payment)
+
+Body:
+  {
+    "amount": 2500,
+    "status": "Paid",
+    "method": "Cash",
+    "paymentDate": "YYYY-MM-DD"
+  }
+
+Purpose:
+  Updates an organisation-owned PAYMENT. When marked Paid, the linked service
+  record becomes Active only if an Active provider assignment exists.
+
+Allowed status:
+  Pending, Paid, Refund Requested, Refunded or Cancelled.
+
+Permission:
+  Medium or High HR.
+
+
+HR-09
+DELETE /api/hr/:hrId/parents/:parentId
+
+Frontend function:
+  deleteHrParent(hrId, parentId)
+
+Purpose:
+  Permanently deletes the parent account and related referral, attendance,
+  assignment, payment-link, enrollment, child, emergency-contact and APP_USER
+  data. Orphan PAYMENT rows are also removed.
+
+Permission:
+  High HR only.
+
+Important:
+  This is destructive and cannot be reversed without a database backup.
+
+Success:
+  Returns a message plus deletion counts for each affected data category.
+
+
+HR-10
+GET /api/hr/:hrId/employees
+
+Frontend function:
+  getHrEmployees(hrId)
+
+Purpose:
+  Returns employees from the HR user's organisation, detects each role and
+  provides HR permission flags for the frontend.
+
+Success:
+  {
+    "employees": [...],
+    "permissions": {
+      "level": "HIGH/MEDIUM/LOW",
+      "referralAuthority": "Authorized/Restricted",
+      "canManageProviders": true/false,
+      "canManageHrAdmins": true/false,
+      "canDeleteEmployees": true/false
+    }
+  }
+
+
+HR-11
+POST /api/hr/:hrId/employees
+
+Frontend function:
+  createHrEmployee(hrId, employee)
+
+Common body:
+  {
+    "name": "Employee Name",
+    "email": "employee@example.com",
+    "password": "minimum 5 characters",
+    "phone": "01XXXXXXXXX",
+    "gender": "Male or Female",
+    "status": "Active",
+    "nid": "10, 13 or 17 digit NID",
+    "role": "SERVICE_PROVIDER"
+  }
+
+Provider-specific body field:
+  "specialization": "Speech Therapy"
+
+HR-specific body fields:
+  "department": "Administration"
+  "referralAuthority": "Authorized or Restricted"
+  "permissionLevel": "High, Medium or Low"
+
+Purpose:
+  Creates APP_USER and EMPLOYEE, then creates SERVICE_PROVIDER or HR_ADMIN.
+  New employees automatically belong to the creator's organisation.
+
+Permission:
+  Medium/High can create providers. Only High can create another HR admin.
+
+
+HR-12
+PUT /api/hr/:hrId/employees/:employeeId
+
+Frontend function:
+  updateHrEmployee(hrId, employeeId, employee)
+
+Purpose:
+  Updates shared APP_USER/EMPLOYEE fields and existing role-specific fields.
+  It does not convert one role into another.
+
+Common body:
+  name, email, phone, gender, status, nid.
+
+Provider body:
+  specialization is required.
+
+HR body:
+  department, referralAuthority and permissionLevel.
+
+Permission:
+  Medium/High can edit providers. Only High can edit an HR administrator.
+
+Safety rule:
+  Cannot remove the last active High HR administrator.
+
+
+HR-13
+PUT /api/hr/:hrId/employees/:employeeId/status
+
+Frontend function:
+  updateHrEmployeeStatus(hrId, employeeId, status)
+
+Body:
+  { "status": "Active" }
+
+Purpose:
+  Activates or deactivates EMPLOYEE and also HR_ADMIN when the target is HR.
+
+Rules:
+  - HR cannot deactivate itself through this endpoint.
+  - Medium/High can change provider status.
+  - Only High can change another HR administrator's status.
+  - The last active High HR cannot be deactivated.
+
+
+HR-14
+DELETE /api/hr/:hrId/employees/:employeeId
+
+Frontend function:
+  deleteHrEmployee(hrId, employeeId)
+
+Purpose:
+  Permanently removes an employee. Provider schedules and assignments are
+  deleted. HR-owned referrals and subordinate supervisors are reassigned to the
+  High HR performing the deletion. Historical child/service records remain.
+
+Permission:
+  High HR only. Cannot delete self or the last active High HR.
+
+
+HR-15
+GET /api/hr/:hrId/providers
+
+Frontend function:
+  getHrProviders(hrId)
+
+Purpose:
+  Returns service providers in the HR organisation with profile information,
+  specialization, assignment count and schedule count.
+
+Success:
+  { "providers": [...] }
+
+
+HR-16
+GET /api/hr/:hrId/services
+
+Frontend function:
+  getHrServices(hrId)
+
+Purpose:
+  Lists the organisation's services with fee, capacity, duration, age group and
+  enrollment count.
+
+Success:
+  { "services": [...] }
+
+
+HR-17
+POST /api/hr/:hrId/services
+
+Frontend function:
+  createHrService(hrId, service)
+
+Body:
+  {
+    "serviceName": "Speech Therapy",
+    "description": "optional, maximum 300 characters",
+    "fee": 2500,
+    "capacity": 20,
+    "duration": 60,
+    "ageGroup": "5-12 years"
+  }
+
+Purpose:
+  Creates an ORGANISATION_SERVICE belonging to the HR organisation.
+
+Permission:
+  High HR only.
+
+
+HR-18
+PUT /api/hr/:hrId/services/:serviceId
+
+Frontend function:
+  updateHrService(hrId, serviceId, service)
+
+Body:
+  Same as HR-17.
+
+Purpose:
+  Updates only a service owned by the HR organisation.
+
+Permission:
+  High HR only.
+
+
+HR-19
+GET /api/hr/:hrId/assignments
+
+Frontend function:
+  getHrAssignments(hrId)
+
+Purpose:
+  Loads the complete provider-assignment workspace.
+
+Success response sections:
+  assignments       - existing organisation assignments
+  providers         - active providers and workload counts
+  providerServices  - services each provider is actively scheduled to deliver
+  records           - organisation child service records
+  pendingRequests   - Pending requests needing assignment/reassignment
+
+
+HR-20
+POST /api/hr/:hrId/assignments
+
+Frontend function:
+  createHrAssignment(hrId, assignment)
+
+Body:
+  {
+    "providerId": 1101,
+    "recordId": 3001,
+    "assignmentDate": "YYYY-MM-DD"
+  }
+
+Purpose:
+  Sends a Pending parent service request to a provider for acceptance by
+  inserting a Pending SERVICE_ASSIGNMENT.
+
+Rules:
+  - Medium/High HR only.
+  - Provider must be Active and in the same organisation.
+  - Provider must have an Active SCHEDULE for the requested service.
+  - Service record must still be Pending.
+  - No other Pending/Active assignment may exist for the same record.
+
+Success:
+  201 with assignmentId and status "Pending".
+
+
+HR-21
+PUT /api/hr/:hrId/assignments/:assignmentId
+
+Frontend function:
+  updateHrAssignment(hrId, assignmentId, assignment)
+
+Body:
+  {
+    "providerId": 1101,
+    "recordId": 3001,
+    "assignmentDate": "YYYY-MM-DD",
+    "status": "Pending/Active/Completed/Inactive/Declined"
+  }
+
+Purpose:
+  Edits an organisation-owned assignment. Marking it Completed also marks the
+  linked CHILD_SERVICE_RECORD Completed.
+
+Workflow protection:
+  - HR cannot turn Pending into Active; provider acceptance must do that.
+  - HR cannot create Declined status; only the assigned provider can decline.
+  - UI permits Active -> Completed/Inactive, Declined -> Inactive, or
+    Pending -> Inactive while retaining the existing workflow state options.
+
+Permission:
+  Medium or High HR.
+
+
+HR-22
+GET /api/hr/:hrId/referrals
+
+Frontend function:
+  getHrReferrals(hrId)
+
+Purpose:
+  Returns referrals sent by the HR organisation and lookup lists containing
+  connected children and other destination organisations.
+
+Success:
+  { "referrals": [...], "children": [...], "organisations": [...] }
+
+
+HR-23
+POST /api/hr/:hrId/referrals
+
+Frontend function:
+  createHrReferral(hrId, referral)
+
+Body:
+  {
+    "childId": 5038,
+    "toOrgId": 20,
+    "referralDate": "YYYY-MM-DD",
+    "reason": "Reason for referral",
+    "status": "Pending"
+  }
+
+Frontend referral status options:
+  Pending, Approved, Completed, Rejected.
+
+Purpose:
+  Creates a REFERRAL from the HR organisation to another organisation.
+
+Rules:
+  - Child must already be connected to the source organisation through a
+    CHILD_SERVICE_RECORD.
+  - Destination cannot be the same organisation.
+  - Reason is required and limited to 500 characters.
+
+Permission:
+  Medium/High plus Authorized referral authority.
+
+
+HR-24
+PUT /api/hr/:hrId/referrals/:referralId
+
+Frontend function:
+  updateHrReferral(hrId, referralId, referral)
+
+Body:
+  Same as HR-23.
+
+Purpose:
+  Updates a referral only when FROM_ORG_ID matches the HR organisation.
+
+Permission:
+  Medium/High plus Authorized referral authority.
+
+
+HR-25
+GET /api/hr/:hrId/schedules
+
+Frontend function:
+  getHrSchedules(hrId)
+
+Purpose:
+  Loads organisation schedules plus provider and service lookup lists.
+
+Success:
+  { "schedules": [...], "providers": [...], "services": [...] }
+
+
+HR-26
+POST /api/hr/:hrId/schedules
+
+Frontend function:
+  createHrSchedule(hrId, schedule)
+
+Body:
+  {
+    "providerId": 1101,
+    "serviceId": 2001,
+    "startTime": "09:00 AM",
+    "endTime": "10:00 AM",
+    "availableDay": "Sunday",
+    "status": "Active"
+  }
+
+Purpose:
+  Creates a provider SCHEDULE for an organisation service.
+
+Rules:
+  Provider and service must both belong to the HR organisation.
+
+Permission:
+  Medium or High HR.
+
+
+HR-27
+PUT /api/hr/:hrId/schedules/:scheduleId
+
+Frontend function:
+  updateHrSchedule(hrId, scheduleId, schedule)
+
+Body:
+  Same as HR-26. Frontend status options are Active and Inactive.
+
+Purpose:
+  Updates an organisation-owned provider schedule.
+
+Permission:
+  Medium or High HR.
+
+
+HR-28
+GET /api/hr/:hrId/organisation
+
+Frontend function:
+  getHrOrganisation(hrId)
+
+Purpose:
+  Loads organisation identity, contact, location, operating hours, employee/
+  service/facility counts, and facility records.
+
+Success:
+  { "organisation": {...}, "facilities": [...] }
+
+
+HR-29
+PUT /api/hr/:hrId/organisation
+
+Frontend function:
+  updateHrOrganisation(hrId, organisation)
+
+Body:
+  {
+    "name": "Organisation Name",
+    "officialEmail": "organisation@example.com",
+    "contact": "01XXXXXXXXX",
+    "operatingHour": "9:00 AM - 5:00 PM",
+    "district": "Dhaka",
+    "area": "Badda"
+  }
+
+Purpose:
+  Updates ORGANISATION and its linked LOCATION row.
+
+Permission:
+  High HR only.
+
+
+HR-30
+POST /api/hr/:hrId/organisation/facilities
+
+Frontend function:
+  createOrganisationFacility(hrId, facility)
+
+Body:
+  {
+    "name": "Sensory Room",
+    "description": "Optional facility description"
+  }
+
+Purpose:
+  Creates an ORGANISATION_FACILITY row. FACILITY_ID is generated within the
+  current organisation.
+
+Permission:
+  High HR only.
+
+
+HR-31
+PUT /api/hr/:hrId/organisation/facilities/:facilityId
+
+Frontend function:
+  updateOrganisationFacility(hrId, facilityId, facility)
+
+Body:
+  Same as HR-30.
+
+Purpose:
+  Updates name and description for a facility owned by the HR organisation.
+
+Permission:
+  High HR only.
+
+
+HR-32
+DELETE /api/hr/:hrId/organisation/facilities/:facilityId
+
+Frontend function:
+  deleteOrganisationFacility(hrId, facilityId)
+
+Purpose:
+  Permanently removes an organisation facility.
+
+Permission:
+  High HR only.
+
+
+HR-33
+PUT /api/hr/:hrId/children/:childId/medical
+
+Frontend function:
+  updateHrChildMedical(hrId, childId, medical)
+
+Body:
+  {
+    "diagnosisType": "Diagnosis or null",
+    "severityLevel": "AURA severity option or null",
+    "medicalHistory": "Maximum 500 characters or null"
+  }
+
+Purpose:
+  Updates a child's diagnosis, severity and medical history while preserving
+  MEDICAL_INFO.BLOOD_GROUP.
+
+Permission:
+  Medium or High HR. Low HR receives 403.
+
+Database:
+  Updates CHILD_PROFILE using MEDICAL_INFO_TYPE.
+
+
+12. FRONTEND API WRAPPER MAP
+============================
+
+autism-parent-frontend/src/utils/parentApi.js contains:
+
+  getServices
+  registerParent
+  loginParentAccount
+  getParentPortal
+  getParentNotifications
+  updateParentProfile
+  createChild
+  updateChild
+  requestEnrollment
+  cancelParentEnrollment
+  payParentPayment
+  respondToReferral
+  addEmergencyContact
+  updateEmergencyContact
+  deleteEmergencyContact
+  changeParentPassword
+
+autism-parent-frontend/src/utils/employeeApi.js contains:
+
+  loginEmployee
+  getHrDashboard
+  getProviderDashboard
+  getProviderAssignedChildren
+  updateProviderChildMedical
+  getHrNotifications
+  getProviderNotifications
+  respondToProviderAssignment
+  getProviderAttendance
+  createProviderAttendance
+  updateProviderAttendance
+  getProviderProgress
+  updateProviderProgress
+  getProviderSchedule
+  getEmployeeProfile
+  updateEmployeeProfile
+  getHrEmployees
+  createHrEmployee
+  updateHrEmployee
+  updateHrEmployeeStatus
+  deleteHrEmployee
+  getHrProviders
+  getHrServices
+  createHrService
+  updateHrService
+  getHrAssignments
+  createHrAssignment
+  updateHrAssignment
+  getHrReferrals
+  createHrReferral
+  updateHrReferral
+  getHrSchedules
+  createHrSchedule
+  updateHrSchedule
+  getHrOrganisation
+  updateHrOrganisation
+  getHrParents
+  getHrParentDetails
+  updateHrParentStatus
+  deleteHrParent
+  updateHrChildStatus
+  createHrPayment
+  updateHrPayment
+  createOrganisationFacility
+  updateOrganisationFacility
+  deleteOrganisationFacility
+  updateHrChildMedical
+
+
+13. IMPORTANT WORKFLOW SUMMARY
+===============================
+
+Parent service workflow:
+
+  1. Parent calls POST /api/parents/:parentId/enrollments.
+  2. CHILD_SERVICE_RECORD is created as Pending.
+  3. HR sees it in notifications/pendingRequests.
+  4. HR calls POST /api/hr/:hrId/assignments.
+  5. SERVICE_ASSIGNMENT is created as Pending.
+  6. Provider calls the assignment respond API.
+  7. If declined, HR must reassign.
+  8. If accepted and fee is greater than zero, a Pending payment is created.
+  9. Parent pays through the payment API.
+ 10. CHILD_SERVICE_RECORD becomes Active.
+ 11. Provider can record attendance and progress.
+ 12. HR/provider can update the medical assessment according to permission.
+
+Parent cancellation can occur before provider acceptance, after acceptance, or
+after payment. Cancellation closes open assignments. Pending charges become
+Cancelled; paid charges become Refund Requested for HR review. Completed
+services remain final and cannot be cancelled.
+
+Medical ADT workflow:
+
+  Parent child create/update
+      -> supplies diagnosis + blood group + history
+      -> constructs complete MEDICAL_INFO_TYPE
+
+  HR/provider medical update
+      -> changes diagnosis + history + severity
+      -> preserves existing blood group
+
+Notification workflow:
+
+  Notifications are calculated from current database status. There is no
+  NOTIFICATION table and no separate notification insert API.
+
+
+14. HTTP TEST EXAMPLES
+======================
+
+Backend health:
+
+  curl http://localhost:5000/
+
+Database connection:
+
+  curl http://localhost:5000/api/db-test
+
+Public services for a parent:
+
+  curl "http://localhost:5000/api/services?parentId=5001"
+
+Employee login from Windows CMD:
+
+  curl -X POST http://localhost:5000/api/employees/login ^
+       -H "Content-Type: application/json" ^
+       -d "{\"email\":\"employee@example.com\",\"password\":\"password\"}"
+
+Provider medical update from Windows CMD:
+
+  curl -X PUT http://localhost:5000/api/providers/1101/children/5038/medical ^
+       -H "Content-Type: application/json" ^
+       -d "{\"diagnosisType\":\"Autism Spectrum Disorder\",\"severityLevel\":\"Level 2 - Moderate\",\"medicalHistory\":\"No major medical history\"}"
+
+
+15. SOURCE FILE RESPONSIBILITIES
+================================
+
+routes/publicRoutes.js:
+  Backend health, database health, organisation list and public service catalogue.
+
+routes/employeeRoutes.js:
+  Employee login and shared employee profile.
+
+routes/parentRoutes.js:
+  Parent registration/login, portal, notifications, profile, emergency contacts,
+  children, enrollments, payments and referral responses.
+
+routes/providerRoutes.js:
+  Provider dashboard, notifications, assignment response, assigned children,
+  attendance, progress, schedule and medical assessment.
+
+routes/hrRoutes.js:
+  HR dashboard, notifications, parent management, employees, providers, services,
+  assignments, referrals, schedules, organisation, facilities, payments and
+  child medical assessment.
+
+utils/common.js:
+  Shared validation, medical input normalization, ID generation and Oracle error
+  translation.
+
+utils/hrHelpers.js:
+  HR context, permission checks, organisation scoping and last-High-HR safety.
+
+utils/parentHelpers.js:
+  Parent/child ownership, location resolution and response mapping.
+
+db.js:
+  Loads the Oracle client and creates connections using .env configuration.
+
+
+END OF AURA API DOCUMENTATION
+==============================

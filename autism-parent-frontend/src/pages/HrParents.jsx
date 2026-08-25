@@ -244,6 +244,17 @@ export default function HrParents() {
     }
   }
 
+  const chargeActionFor = (row) => {
+    const hasPayment = (details?.payments || []).some((payment) => Number(payment.RECORD_ID) === Number(row.RECORD_ID))
+    const serviceCanBeCharged = ['PENDING', 'ACTIVE'].includes(String(row.STATUS || 'Pending').toUpperCase())
+    const belongsToOrganisation = Number(row.ORG_ID) === Number(details?.organisationId)
+
+    if (!belongsToOrganisation) return { allowed: false, label: 'Other organisation' }
+    if (hasPayment) return { allowed: false, label: 'Charge exists' }
+    if (!serviceCanBeCharged) return { allowed: false, label: 'Unavailable' }
+    return { allowed: Boolean(details?.canManagePayments), label: details?.canManagePayments ? 'Create charge' : 'View only' }
+  }
+
   const permanentlyDelete = async (parent) => {
     const confirmation = window.confirm(
       `PERMANENT DELETE\n\nDelete ${parent.NAME} and all of this parent's children, enrollments, attendance, assignments, referrals and linked payment history?\n\nThis cannot be undone.`
@@ -340,7 +351,10 @@ export default function HrParents() {
           <div className="parent-detail-section">
             <h3>Service Records <span>{details.enrollments?.length || 0}</span></h3>
             <div className="functional-table-wrap"><table className="functional-table parent-detail-table"><thead><tr><th>Child</th><th>Service</th><th>Organisation</th><th>Progress</th><th>Status</th><th>Charge</th></tr></thead><tbody>
-              {(details.enrollments || []).map((row) => <tr key={row.RECORD_ID}><td><strong>{row.CHILD_NAME}</strong><small>Record #{row.RECORD_ID}</small></td><td>{row.SERVICE_NAME}<small>{row.FEE == null ? 'Fee not set' : `৳ ${row.FEE} / session`}</small></td><td>{row.ORGANISATION_NAME}</td><td>{safeText(row.PROGRESS_LEVEL)}</td><td><StatusBadge>{row.STATUS || 'Pending'}</StatusBadge></td><td>{details.canManagePayments && Number(row.ORG_ID) === Number(details.organisationId) ? <button className="table-edit-button" type="button" onClick={() => startCharge(row)}><Plus size={14} /> Create charge</button> : <span className="read-only-label">Other organisation</span>}</td></tr>)}
+              {(details.enrollments || []).map((row) => {
+                const chargeAction = chargeActionFor(row)
+                return <tr key={row.RECORD_ID}><td><strong>{row.CHILD_NAME}</strong><small>Record #{row.RECORD_ID}</small></td><td>{row.SERVICE_NAME}<small>{row.FEE == null ? 'Fee not set' : `৳ ${row.FEE} / session`}</small></td><td>{row.ORGANISATION_NAME}</td><td>{safeText(row.PROGRESS_LEVEL)}</td><td><StatusBadge>{row.STATUS || 'Pending'}</StatusBadge></td><td>{chargeAction.allowed ? <button className="table-edit-button" type="button" onClick={() => startCharge(row)}><Plus size={14} /> Create charge</button> : <span className="read-only-label">{chargeAction.label}</span>}</td></tr>
+              })}
               {!details.enrollments?.length && <tr><td colSpan="6" className="employee-empty-cell">No service records.</td></tr>}
             </tbody></table></div>
 
@@ -365,7 +379,7 @@ export default function HrParents() {
               <div className="payment-form-heading"><div><strong>Edit payment #{paymentEdit.PAYMENT_ID}</strong><small>{paymentEdit.SERVICE_NAME}</small></div><button className="icon-close-button" type="button" onClick={() => setPaymentEdit(null)}><X size={16} /></button></div>
               <label><span>Amount *</span><input type="number" min="0.01" step="0.01" value={paymentForm.amount} onChange={(e) => setPaymentForm({ ...paymentForm, amount: e.target.value })} required /></label>
               <label><span>Method</span><select value={paymentForm.method} onChange={(e) => setPaymentForm({ ...paymentForm, method: e.target.value })}><option>Cash</option><option>Mobile Banking</option><option>Bank Transfer</option><option>Card</option></select></label>
-              <label><span>Status</span><select value={paymentForm.status} onChange={(e) => setPaymentForm({ ...paymentForm, status: e.target.value })}><option>Pending</option><option>Paid</option></select></label>
+              <label><span>Status</span><select value={paymentForm.status} onChange={(e) => setPaymentForm({ ...paymentForm, status: e.target.value })}><option>Pending</option><option>Paid</option><option>Refund Requested</option><option>Refunded</option><option>Cancelled</option></select></label>
               <label><span>Payment date</span><input type="date" value={paymentForm.paymentDate} onChange={(e) => setPaymentForm({ ...paymentForm, paymentDate: e.target.value })} /></label>
               <button className="attendance-save-button" disabled={paymentSaving}><Save size={15} /> {paymentSaving ? 'Saving…' : 'Save payment'}</button>
             </form>}
