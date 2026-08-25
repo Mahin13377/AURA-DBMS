@@ -1,6 +1,5 @@
 AURA Employee Portal - Review
 
-What was added
 - Employee Portal login modal from the existing AURA landing page.
 - Login is validated against Oracle APP_USER + EMPLOYEE.
 - Role is detected automatically from HR_ADMIN or SERVICE_PROVIDER.
