@@ -79,6 +79,12 @@ export function cancelParentEnrollment(parentId, recordId) {
   })
 }
 
+export function submitParentPayment(parentId, paymentId) {
+  return request(`/api/parents/${parentId}/payments/${paymentId}/submit`, {
+    method: 'PUT',
+  })
+}
+
 export function respondToReferral(parentId, referralId, action) {
   return request(`/api/parents/${parentId}/referrals/${referralId}`, {
     method: 'PUT',

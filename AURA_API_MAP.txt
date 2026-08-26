@@ -7,7 +7,7 @@ Database: Oracle Database 11g Express Edition
 Frontend: React + Vite
 Backend base URL: http://localhost:5000
 Frontend development URL: http://localhost:5173
-Total Express endpoints documented: 65
+Total Express endpoints documented: 66
 
 This document was verified against the actual source code in:
 
@@ -351,7 +351,7 @@ Success response:
   { "message": "Profile updated successfully." }
 
 
-9. PARENT APIs - routes/parentRoutes.js (14 ENDPOINTS)
+9. PARENT APIs - routes/parentRoutes.js (15 ENDPOINTS)
 ======================================================
 
 Parent status guard:
@@ -648,7 +648,7 @@ Rules:
   - Parent may cancel before assignment, while provider acceptance is pending,
     after provider acceptance, or after payment/service activation.
   - A completed service cannot be cancelled.
-  - A Pending payment is changed to Cancelled.
+  - A Pending or Verification Pending payment is changed to Cancelled.
   - A Paid payment is changed to Refund Requested for HR review; this endpoint
     does not claim that money has already been refunded.
 
@@ -658,6 +658,33 @@ Success response includes:
 
 
 PARENT-14
+PUT /api/parents/:parentId/payments/:paymentId/submit
+
+Frontend function:
+  submitParentPayment(parentId, paymentId)
+
+Body:
+  None. The parent does not choose the payment method or date.
+
+Purpose:
+  Lets the owning parent report that a Pending payment has been completed. The
+  API verifies parent ownership, confirms that the provider accepted the linked
+  service, and conditionally changes PAYMENT.STATUS from Pending to
+  Verification Pending so concurrent/duplicate submissions cannot overwrite a
+  newer status.
+
+Rules:
+  - Only a Pending payment can be submitted.
+  - Duplicate submissions and already Paid/closed payments return 409.
+  - METHOD and PAYMENT_DATE remain employee-controlled.
+  - The service is not activated by this endpoint.
+  - An authorised employee later records method/date and marks the payment Paid.
+
+Success:
+  { "message": "Payment submitted...", "status": "Verification Pending" }
+
+
+PARENT-15
 PUT /api/parents/:parentId/referrals/:referralId
 
 Frontend function:
@@ -930,10 +957,14 @@ Frontend function:
 Purpose:
   Derives notifications for Pending parent service requests that currently have
   no Pending/Active assignment. A previous Declined assignment changes the type
-  to REASSIGNMENT.
+  to REASSIGNMENT. It also returns Verification Pending payments that an HR
+  employee must confirm after recording the received payment method.
 
 Success:
   { "count": number, "notifications": [...] }
+  A PAYMENT_VERIFICATION notification includes parentId and paymentId. The
+  employee portal uses them to open the exact parent payment editor, preselect
+  Paid, and ask HR to record the received payment method before confirmation.
 
 
 HR-03
@@ -1582,6 +1613,7 @@ autism-parent-frontend/src/utils/parentApi.js contains:
   updateChild
   requestEnrollment
   cancelParentEnrollment
+  submitParentPayment
   respondToReferral
   addEmergencyContact
   updateEmergencyContact
@@ -1653,10 +1685,12 @@ Parent service workflow:
   7. If declined, HR must reassign.
   8. If accepted and fee is greater than zero, a Pending payment is created.
   9. Parent pays the organisation outside the portal.
- 10. An authorised employee records the method/date and marks PAYMENT Paid.
- 11. CHILD_SERVICE_RECORD becomes Active.
- 12. Provider can record attendance and progress.
- 13. HR/provider can update the medical assessment according to permission.
+ 10. Parent submits the Pending charge from the Payments page.
+ 11. PAYMENT becomes Verification Pending; method/date remain unrecorded.
+ 12. An authorised employee records the method/date and marks PAYMENT Paid.
+ 13. CHILD_SERVICE_RECORD becomes Active.
+ 14. Provider can record attendance and progress.
+ 15. HR/provider can update the medical assessment according to permission.
 
 In My Enrollments, the final journey label is Enrolled and becomes complete
 when CHILD_SERVICE_RECORD.STATUS becomes Active (or remains complete after the

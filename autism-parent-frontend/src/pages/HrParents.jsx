@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { DollarSign, Edit3, Eye, PhoneCall, Plus, RefreshCw, Save, Search, Stethoscope, Trash2, UserCheck, UserRound, UserX, X } from 'lucide-react'
 import { StatusBadge } from '../components/UI'
 import {
@@ -23,6 +24,9 @@ const blankPayment = { amount: '', method: '', status: 'Pending', paymentDate: '
 export default function HrParents() {
   const session = getEmployeeSession()
   const access = getHrAccess(session)
+  const location = useLocation()
+  const navigate = useNavigate()
+  const handledPaymentReview = useRef('')
   const [parents, setParents] = useState([])
   const [query, setQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('ALL')
@@ -88,8 +92,10 @@ export default function HrParents() {
           window.scrollTo({ top: 0, behavior: 'smooth' })
         })
       }
+      return data
     } catch (err) {
       setError(err.message)
+      return null
     } finally {
       setDetailsLoading(false)
     }
@@ -199,18 +205,56 @@ export default function HrParents() {
     }
   }
 
-  const startPaymentEdit = (payment) => {
+  const startPaymentEdit = (payment, confirmSubmittedPayment = false) => {
+    const submittedForVerification = String(payment.STATUS || '').toUpperCase() === 'VERIFICATION PENDING'
     setChargeRecord(null)
     setPaymentEdit(payment)
     setPaymentForm({
       amount: payment.AMOUNT == null ? '' : String(payment.AMOUNT),
       method: payment.METHOD || '',
-      status: payment.STATUS || 'Pending',
+      status: confirmSubmittedPayment && submittedForVerification ? 'Paid' : payment.STATUS || 'Pending',
       paymentDate: payment.PAYMENT_DATE || '',
     })
     setError('')
     setMessage('')
   }
+
+  const openPaymentReview = async (parentId, paymentId) => {
+    const data = await openDetails(parentId, false, false)
+    if (!data) return
+
+    const payment = (data.payments || []).find((row) => Number(row.PAYMENT_ID) === Number(paymentId))
+    if (!payment) {
+      setError('The submitted payment could not be found for this parent. It may already have been updated.')
+      return
+    }
+    if (!data.canManagePayments || Number(payment.ORG_ID) !== Number(data.organisationId)) {
+      setError('You do not have permission to verify this organisation\'s payment.')
+      return
+    }
+
+    startPaymentEdit(payment, true)
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        document.getElementById(`payment-review-${payment.PAYMENT_ID}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      })
+    })
+  }
+
+  useEffect(() => {
+    const review = location.state
+    const parentId = Number(review?.parentId)
+    const paymentId = Number(review?.paymentId)
+    if (!review?.reviewPayment || !Number.isFinite(parentId) || !Number.isFinite(paymentId)) return
+
+    const reviewKey = `${parentId}:${paymentId}`
+    if (handledPaymentReview.current === reviewKey) return
+    handledPaymentReview.current = reviewKey
+
+    openPaymentReview(parentId, paymentId).finally(() => {
+      navigate(location.pathname, { replace: true, state: null })
+    })
+  }, [location.state])
 
   const savePayment = async (e) => {
     e.preventDefault()
@@ -360,15 +404,19 @@ export default function HrParents() {
           <div className="parent-detail-section">
             <h3>Payments <span>{details.payments?.length || 0}</span></h3>
             <div className="functional-table-wrap"><table className="functional-table parent-detail-table"><thead><tr><th>ID</th><th>Service</th><th>Amount</th><th>Date</th><th>Method</th><th>Status</th><th>Action</th></tr></thead><tbody>
-              {(details.payments || []).map((row) => <tr key={row.PAYMENT_ID}><td>#{row.PAYMENT_ID}</td><td>{row.SERVICE_NAME}<small>{row.ORGANISATION_NAME}</small></td><td>৳ {row.AMOUNT ?? 0}</td><td>{row.PAYMENT_DATE || '—'}</td><td>{row.METHOD || '—'}</td><td><StatusBadge>{row.STATUS || 'Pending'}</StatusBadge></td><td>{details.canManagePayments && Number(row.ORG_ID) === Number(details.organisationId) ? <button className="table-edit-button" type="button" onClick={() => startPaymentEdit(row)}><Edit3 size={14} /> Edit</button> : <span className="read-only-label">View only</span>}</td></tr>)}
+              {(details.payments || []).map((row) => {
+                const awaitingVerification = String(row.STATUS || '').toUpperCase() === 'VERIFICATION PENDING'
+                return <tr key={row.PAYMENT_ID}><td>#{row.PAYMENT_ID}</td><td>{row.SERVICE_NAME}<small>{row.ORGANISATION_NAME}</small></td><td>৳ {row.AMOUNT ?? 0}</td><td>{row.PAYMENT_DATE || '—'}</td><td>{row.METHOD || '—'}</td><td><StatusBadge>{row.STATUS || 'Pending'}</StatusBadge></td><td>{details.canManagePayments && Number(row.ORG_ID) === Number(details.organisationId) ? <button className={`table-edit-button ${awaitingVerification ? 'payment-verify-button' : ''}`} type="button" onClick={() => startPaymentEdit(row, awaitingVerification)}>{awaitingVerification ? <DollarSign size={14} /> : <Edit3 size={14} />} {awaitingVerification ? 'Verify payment' : 'Edit'}</button> : <span className="read-only-label">View only</span>}</td></tr>
+              })}
               {!details.payments?.length && <tr><td colSpan="7" className="employee-empty-cell">No payment records.</td></tr>}
             </tbody></table></div>
 
-            {paymentEdit && <form className="payment-management-form" onSubmit={savePayment}>
-              <div className="payment-form-heading"><div><strong>Edit payment #{paymentEdit.PAYMENT_ID}</strong><small>{paymentEdit.SERVICE_NAME}</small></div><button className="icon-close-button" type="button" onClick={() => setPaymentEdit(null)}><X size={16} /></button></div>
+            {paymentEdit && <form id={`payment-review-${paymentEdit.PAYMENT_ID}`} className={`payment-management-form ${String(paymentEdit.STATUS || '').toUpperCase() === 'VERIFICATION PENDING' ? 'payment-verification-form' : ''}`} onSubmit={savePayment}>
+              <div className="payment-form-heading"><div><strong>{String(paymentEdit.STATUS || '').toUpperCase() === 'VERIFICATION PENDING' ? 'Verify' : 'Edit'} payment #{paymentEdit.PAYMENT_ID}</strong><small>{paymentEdit.SERVICE_NAME}</small></div><button className="icon-close-button" type="button" onClick={() => setPaymentEdit(null)}><X size={16} /></button></div>
+              {String(paymentEdit.STATUS || '').toUpperCase() === 'VERIFICATION PENDING' && <p className="payment-verification-note">The parent submitted this payment. Select the method you received, check the payment date, then save it as Paid. Confirming it activates the enrolled service.</p>}
               <label><span>Amount *</span><input type="number" min="0.01" step="0.01" value={paymentForm.amount} onChange={(e) => setPaymentForm({ ...paymentForm, amount: e.target.value })} required /></label>
               <label><span>Payment method {paymentForm.status === 'Paid' ? '*' : ''}</span><select required={paymentForm.status === 'Paid'} value={paymentForm.method} onChange={(e) => setPaymentForm({ ...paymentForm, method: e.target.value })}><option value="">Select payment method</option><option>Cash</option><option>Mobile Banking</option><option>Bank Transfer</option><option>Card</option></select></label>
-              <label><span>Status</span><select value={paymentForm.status} onChange={(e) => setPaymentForm({ ...paymentForm, status: e.target.value })}><option>Pending</option><option>Paid</option><option>Refund Requested</option><option>Refunded</option><option>Cancelled</option></select></label>
+              <label><span>Status</span><select value={paymentForm.status} onChange={(e) => setPaymentForm({ ...paymentForm, status: e.target.value })}><option>Pending</option><option>Verification Pending</option><option>Paid</option><option>Refund Requested</option><option>Refunded</option><option>Cancelled</option></select></label>
               <label><span>Payment date</span><input type="date" value={paymentForm.paymentDate} onChange={(e) => setPaymentForm({ ...paymentForm, paymentDate: e.target.value })} /></label>
               <button className="attendance-save-button" disabled={paymentSaving}><Save size={15} /> {paymentSaving ? 'Saving…' : 'Save payment'}</button>
             </form>}

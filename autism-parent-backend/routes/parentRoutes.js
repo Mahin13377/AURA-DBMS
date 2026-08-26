@@ -310,15 +310,26 @@ app.get("/api/parents/:parentId/notifications", async (req, res) => {
                 };
             }
 
+            if (assignmentStatus === "ACTIVE" && paymentStatus === "VERIFICATION PENDING") {
+                return {
+                    ...base,
+                    id: `parent-payment-${paymentId || recordId}-verification-pending`,
+                    type: "PAYMENT_SUBMITTED",
+                    title: "Payment submitted",
+                    message: `${childName}'s ${serviceName} payment is waiting for employee verification. The employee will record the actual payment method.`,
+                    target: "/payments"
+                };
+            }
+
             if (assignmentStatus === "ACTIVE" && paymentStatus === "PENDING") {
                 return {
                     ...base,
                     id: `parent-payment-${paymentId || recordId}-pending`,
                     type: "PAYMENT_DUE",
-                    title: "Payment confirmation pending",
+                    title: "Payment action required",
                     message: amount != null
-                        ? `${providerName} accepted ${childName}'s ${serviceName}. The ৳${amount.toLocaleString("en-BD")} charge will be confirmed by an employee after payment is received.`
-                        : `${providerName} accepted ${childName}'s ${serviceName}. An employee will confirm the payment method and status after payment is received.`,
+                        ? `${providerName} accepted ${childName}'s ${serviceName}. Complete the ৳${amount.toLocaleString("en-BD")} payment and submit it for employee verification.`
+                        : `${providerName} accepted ${childName}'s ${serviceName}. Complete the payment and submit it for employee verification.`,
                     target: "/payments"
                 };
             }
@@ -985,7 +996,7 @@ app.put("/api/parents/:parentId/enrollments/:recordId/cancel", async (req, res) 
                        FROM PAYS py
                        JOIN PAYMENT p ON p.PAYMENT_ID = py.PAYMENT_ID
                       WHERE py.RECORD_ID = csr.RECORD_ID
-                        AND UPPER(NVL(p.STATUS, 'Pending')) = 'PENDING') AS PENDING_PAYMENT_COUNT
+                        AND UPPER(NVL(p.STATUS, 'Pending')) IN ('PENDING','VERIFICATION PENDING')) AS PENDING_PAYMENT_COUNT
                FROM CHILD_SERVICE_RECORD csr
                JOIN CHILD_PROFILE c ON c.CHILD_ID = csr.CHILD_ID
               WHERE csr.RECORD_ID = :recordId
@@ -1020,7 +1031,7 @@ app.put("/api/parents/:parentId/enrollments/:recordId/cancel", async (req, res) 
                     WHEN UPPER(NVL(p.STATUS, 'Pending')) = 'PAID' THEN 'Refund Requested'
                     ELSE 'Cancelled'
                 END
-              WHERE UPPER(NVL(p.STATUS, 'Pending')) IN ('PENDING','PAID')
+              WHERE UPPER(NVL(p.STATUS, 'Pending')) IN ('PENDING','VERIFICATION PENDING','PAID')
                 AND EXISTS (
                     SELECT 1
                       FROM PAYS py
@@ -1057,6 +1068,86 @@ app.put("/api/parents/:parentId/enrollments/:recordId/cancel", async (req, res) 
     } catch (err) {
         if (connection) await connection.rollback();
         sendWriteError(res, err, "Failed to cancel service.");
+    } finally {
+        if (connection) await connection.close();
+    }
+});
+
+
+// A parent can report that a payment has been completed, but cannot choose the
+// stored method or mark the charge Paid. An authorised employee verifies it.
+app.put("/api/parents/:parentId/payments/:paymentId/submit", async (req, res) => {
+    const parentId = Number(req.params.parentId);
+    const paymentId = Number(req.params.paymentId);
+    if (![parentId, paymentId].every(Number.isFinite)) {
+        return res.status(400).json({ error: "Invalid parent or payment id." });
+    }
+
+    let connection;
+    try {
+        connection = await getConnection();
+        const paymentResult = await connection.execute(
+            `SELECT p.PAYMENT_ID, p.STATUS AS PAYMENT_STATUS,
+                    csr.RECORD_ID, csr.STATUS AS SERVICE_STATUS,
+                    (SELECT COUNT(*)
+                       FROM SERVICE_ASSIGNMENT sa
+                      WHERE sa.RECORD_ID = csr.RECORD_ID
+                        AND UPPER(NVL(sa.STATUS, 'Pending')) = 'ACTIVE') AS ACCEPTED_ASSIGNMENT_COUNT
+               FROM PAYMENT p
+               JOIN PAYS py ON py.PAYMENT_ID = p.PAYMENT_ID
+               JOIN CHILD_SERVICE_RECORD csr ON csr.RECORD_ID = py.RECORD_ID
+               JOIN CHILD_PROFILE c ON c.CHILD_ID = csr.CHILD_ID
+              WHERE p.PAYMENT_ID = :paymentId
+                AND py.PARENT_ID = :parentId
+                AND c.PARENT_ID = :parentId`,
+            { paymentId, parentId },
+            { outFormat: oracledb.OUT_FORMAT_OBJECT }
+        );
+
+        if (!paymentResult.rows.length) {
+            return res.status(404).json({ error: "Payment record not found." });
+        }
+
+        const payment = paymentResult.rows[0];
+        const paymentStatus = String(payment.PAYMENT_STATUS || "Pending").toUpperCase();
+        const serviceStatus = String(payment.SERVICE_STATUS || "Pending").toUpperCase();
+
+        if (paymentStatus === "VERIFICATION PENDING") {
+            return res.status(409).json({ error: "This payment has already been submitted for verification." });
+        }
+        if (paymentStatus === "PAID") {
+            return res.status(409).json({ error: "This payment has already been confirmed." });
+        }
+        if (paymentStatus !== "PENDING") {
+            return res.status(409).json({ error: `A ${String(payment.PAYMENT_STATUS || "closed").toLowerCase()} payment cannot be submitted.` });
+        }
+        if (["CANCELLED", "INACTIVE", "COMPLETED"].includes(serviceStatus)) {
+            return res.status(409).json({ error: "Payment cannot be submitted for a closed service." });
+        }
+        if (Number(payment.ACCEPTED_ASSIGNMENT_COUNT || 0) < 1) {
+            return res.status(409).json({ error: "The assigned provider must accept the service before payment can be submitted." });
+        }
+
+        const result = await connection.execute(
+            `UPDATE PAYMENT
+                SET STATUS = 'Verification Pending'
+              WHERE PAYMENT_ID = :paymentId
+                AND UPPER(NVL(STATUS, 'Pending')) = 'PENDING'`,
+            { paymentId }
+        );
+
+        if (!result.rowsAffected) {
+            return res.status(409).json({ error: "The payment status changed before this request completed. Refresh and try again." });
+        }
+
+        await connection.commit();
+        res.json({
+            message: "Payment submitted. An authorised employee will verify it and record the payment method.",
+            status: "Verification Pending"
+        });
+    } catch (err) {
+        if (connection) await connection.rollback();
+        sendWriteError(res, err, "Failed to submit payment for verification.");
     } finally {
         if (connection) await connection.close();
     }

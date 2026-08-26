@@ -36,6 +36,7 @@ function displayStatusFor(item, payment) {
   if (recordStatus === 'CANCELLED') return 'Cancelled'
   if (recordStatus === 'COMPLETED') return 'Achieved'
   if (recordStatus === 'ACTIVE') return 'Active'
+  if (payment && paymentStatus === 'VERIFICATION PENDING' && assignmentStatus === 'ACTIVE') return 'Payment verification pending'
   if (payment && paymentStatus === 'PENDING' && assignmentStatus === 'ACTIVE') return 'Payment confirmation pending'
   if (assignmentStatus === 'PENDING') return 'Provider acceptance pending'
   if (assignmentStatus === 'DECLINED') return 'Waiting for reassignment'

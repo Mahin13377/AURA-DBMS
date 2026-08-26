@@ -1,6 +1,8 @@
 import { CreditCard, Download, ReceiptText, RefreshCcw } from 'lucide-react'
+import { useState } from 'react'
 import { PageHeader, StatCard, StatusBadge } from '../components/UI'
 import { useParentPortal } from '../contexts/ParentPortalContext'
+import { submitParentPayment } from '../utils/parentApi'
 import { formatDate } from '../utils/parentDisplay'
 
 function downloadReceipt(payment) {
@@ -27,25 +29,52 @@ function downloadReceipt(payment) {
 }
 
 export default function Payments() {
-  const { payments, loading, error } = useParentPortal()
+  const { parentId, payments, loading, error, refresh } = useParentPortal()
+  const [workingId, setWorkingId] = useState(null)
+  const [actionError, setActionError] = useState('')
+  const [success, setSuccess] = useState('')
 
   const paid = payments.filter((p) => String(p.status).toLowerCase() === 'paid').reduce((a, p) => a + Number(p.amount || 0), 0)
   const pending = payments.filter((p) => String(p.status).toLowerCase() === 'pending').reduce((a, p) => a + Number(p.amount || 0), 0)
+  const underReview = payments.filter((p) => String(p.status).toLowerCase() === 'verification pending').reduce((a, p) => a + Number(p.amount || 0), 0)
   const refundRequested = payments.filter((p) => String(p.status).toLowerCase() === 'refund requested').reduce((a, p) => a + Number(p.amount || 0), 0)
+
+  const submitPayment = async (payment) => {
+    const confirmed = window.confirm(
+      `Confirm that you have completed the payment of ৳ ${payment.amount} for ${payment.service}? An employee will verify it and record the payment method.`
+    )
+    if (!confirmed) return
+
+    setWorkingId(payment.id)
+    setActionError('')
+    setSuccess('')
+    try {
+      const result = await submitParentPayment(parentId, payment.id)
+      setSuccess(result.message || 'Payment submitted for employee verification.')
+      await refresh()
+    } catch (err) {
+      setActionError(err.message || 'Could not submit this payment.')
+    } finally {
+      setWorkingId(null)
+    }
+  }
 
   if (loading) return <section className="panel empty-state"><h3>Loading payments...</h3></section>
   if (error) return <section className="panel empty-state"><h3>Could not load payments</h3><p>{error}</p></section>
 
   return (
     <>
-      <PageHeader eyebrow="BILLING" title="Payments" description="Payment records are read-only here. After receiving payment, an authorised employee records the method and confirms the status." icon={<CreditCard size={24} />} />
-      <div className="stats-grid three">
+      <PageHeader eyebrow="BILLING" title="Payments" description="Complete the payment, then submit it here for verification. An authorised employee records the actual method and confirms the payment." icon={<CreditCard size={24} />} />
+      {actionError && <div className="form-message error">{actionError}</div>}
+      {success && <div className="form-message success">{success}</div>}
+      <div className="stats-grid four">
         <StatCard icon={<CreditCard size={20} />} label="Paid" value={`৳ ${paid}`} helper="Recorded transactions" tone="green" />
-        <StatCard icon={<ReceiptText size={20} />} label="Pending" value={`৳ ${pending}`} helper="Awaiting employee confirmation" tone="amber" />
+        <StatCard icon={<ReceiptText size={20} />} label="Payment Due" value={`৳ ${pending}`} helper="Submit after completing payment" tone="amber" />
+        <StatCard icon={<RefreshCcw size={20} />} label="Under Review" value={`৳ ${underReview}`} helper="Awaiting employee verification" tone="amber" />
         <StatCard icon={<RefreshCcw size={20} />} label="Refund Requested" value={`৳ ${refundRequested}`} helper="Waiting for HR review" tone="amber" />
       </div>
       <section className="panel top-gap">
-        <div className="panel-head"><div><h2>Payment History</h2><p>An authorised employee records the payment method and marks the charge Paid after payment is received.</p></div></div>
+        <div className="panel-head"><div><h2>Payment History</h2><p>For a Pending charge, complete the payment and submit it for verification. You never choose or record the payment method.</p></div></div>
         {payments.length ? (
           <div className="table-wrap">
             <table>
@@ -64,9 +93,15 @@ export default function Payments() {
                       <td>৳ {payment.amount}</td>
                       <td><StatusBadge>{payment.status}</StatusBadge></td>
                       <td>
-                        {hasReceipt ? (
+                        {paymentStatus === 'PENDING' ? (
+                          <button className="btn btn-primary payment-submit-button" type="button" disabled={workingId === payment.id} onClick={() => submitPayment(payment)}>
+                            <CreditCard size={15} /> {workingId === payment.id ? 'Submitting…' : 'Submit payment'}
+                          </button>
+                        ) : paymentStatus === 'VERIFICATION PENDING' ? (
+                          <span className="read-only-label">Employee verification pending</span>
+                        ) : hasReceipt ? (
                           <button className="table-action" onClick={() => downloadReceipt(payment)}><Download size={15} /> Receipt</button>
-                        ) : <span className="read-only-label">Employee update pending</span>}
+                        ) : <span className="read-only-label">No action available</span>}
                       </td>
                     </tr>
                   )

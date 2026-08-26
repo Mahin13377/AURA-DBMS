@@ -209,7 +209,26 @@ app.get("/api/hr/:hrId/notifications", async (req, res) => {
             { outFormat: oracledb.OUT_FORMAT_OBJECT }
         );
 
-        const notifications = result.rows.map((row) => ({
+        const paymentResult = await connection.execute(
+            `SELECT pmt.PAYMENT_ID, pmt.AMOUNT, py.RECORD_ID,
+                    c.CHILD_ID, c.NAME AS CHILD_NAME,
+                    p.USER_ID AS PARENT_ID, pu.NAME AS PARENT_NAME,
+                    os.ORG_SER_ID, os.SERVICE_NAME
+               FROM PAYMENT pmt
+               JOIN PAYS py ON py.PAYMENT_ID = pmt.PAYMENT_ID
+               JOIN CHILD_SERVICE_RECORD csr ON csr.RECORD_ID = py.RECORD_ID
+               JOIN CHILD_PROFILE c ON c.CHILD_ID = csr.CHILD_ID
+               JOIN PARENT p ON p.USER_ID = py.PARENT_ID
+               JOIN APP_USER pu ON pu.USER_ID = p.USER_ID
+               JOIN ORGANISATION_SERVICE os ON os.ORG_SER_ID = pmt.ORG_SER_ID
+              WHERE os.ORG_ID = :orgId
+                AND UPPER(NVL(pmt.STATUS, 'Pending')) = 'VERIFICATION PENDING'
+              ORDER BY pmt.PAYMENT_ID DESC`,
+            { orgId: ctx.ORG_ID },
+            { outFormat: oracledb.OUT_FORMAT_OBJECT }
+        );
+
+        const serviceNotifications = result.rows.map((row) => ({
             id: `service-${row.RECORD_ID}`,
             type: String(row.LAST_ASSIGNMENT_STATUS || "").toUpperCase() === "DECLINED" ? "REASSIGNMENT" : "SERVICE_REQUEST",
             recordId: Number(row.RECORD_ID),
@@ -225,6 +244,24 @@ app.get("/api/hr/:hrId/notifications", async (req, res) => {
                 ? `${row.CHILD_NAME} still needs a provider for ${row.SERVICE_NAME}.`
                 : `${row.PARENT_NAME} requested ${row.SERVICE_NAME} for ${row.CHILD_NAME}.`
         }));
+
+        const paymentNotifications = canOperateHr(ctx) ? paymentResult.rows.map((row) => ({
+            id: `payment-${row.PAYMENT_ID}-verification`,
+            type: "PAYMENT_VERIFICATION",
+            paymentId: Number(row.PAYMENT_ID),
+            recordId: Number(row.RECORD_ID),
+            childId: Number(row.CHILD_ID),
+            childName: row.CHILD_NAME,
+            parentId: Number(row.PARENT_ID),
+            parentName: row.PARENT_NAME,
+            serviceId: Number(row.ORG_SER_ID),
+            serviceName: row.SERVICE_NAME,
+            amount: row.AMOUNT == null ? 0 : Number(row.AMOUNT),
+            title: "Payment verification required",
+            message: `${row.PARENT_NAME} submitted the ৳${Number(row.AMOUNT || 0).toLocaleString("en-BD")} payment for ${row.CHILD_NAME}'s ${row.SERVICE_NAME}. Record the method and confirm it as Paid.`
+        })) : [];
+
+        const notifications = [...paymentNotifications, ...serviceNotifications];
 
         res.json({ count: notifications.length, notifications });
     } catch (err) {
@@ -554,6 +591,7 @@ app.put("/api/hr/:hrId/payments/:paymentId", async (req, res) => {
 
     const paymentStatuses = {
         PENDING: "Pending",
+        "VERIFICATION PENDING": "Verification Pending",
         PAID: "Paid",
         "REFUND REQUESTED": "Refund Requested",
         REFUNDED: "Refunded",
@@ -563,7 +601,7 @@ app.put("/api/hr/:hrId/payments/:paymentId", async (req, res) => {
     if (![hrId, paymentId].every(Number.isFinite)) return res.status(400).json({ error: "Invalid HR or payment id." });
     if (!Number.isFinite(amount) || amount <= 0) return res.status(400).json({ error: "Payment amount must be greater than 0." });
     if (!paymentStatuses[statusText.toUpperCase()]) {
-        return res.status(400).json({ error: "Payment status must be Pending, Paid, Refund Requested, Refunded or Cancelled." });
+        return res.status(400).json({ error: "Payment status must be Pending, Verification Pending, Paid, Refund Requested, Refunded or Cancelled." });
     }
     const normalizedStatus = paymentStatuses[statusText.toUpperCase()];
     if (normalizedStatus === "Paid" && !method) {
@@ -579,7 +617,7 @@ app.put("/api/hr/:hrId/payments/:paymentId", async (req, res) => {
         if (!canOperateHr(ctx)) return denyHr(res, "Low-permission HR administrators cannot edit payment records.");
 
         const owned = await connection.execute(
-            `SELECT p.PAYMENT_ID
+            `SELECT p.PAYMENT_ID, p.STATUS
                FROM PAYMENT p
                JOIN ORGANISATION_SERVICE os ON os.ORG_SER_ID = p.ORG_SER_ID
               WHERE p.PAYMENT_ID = :paymentId
@@ -588,6 +626,7 @@ app.put("/api/hr/:hrId/payments/:paymentId", async (req, res) => {
             { outFormat: oracledb.OUT_FORMAT_OBJECT }
         );
         if (!owned.rows.length) return res.status(404).json({ error: "Payment record not found in your organisation." });
+        const previousStatus = String(owned.rows[0].STATUS || "Pending").toUpperCase();
 
         await connection.execute(
             `UPDATE PAYMENT
@@ -618,7 +657,11 @@ app.put("/api/hr/:hrId/payments/:paymentId", async (req, res) => {
             );
         }
         await connection.commit();
-        res.json({ message: "Payment updated successfully." });
+        res.json({
+            message: normalizedStatus === "Paid" && previousStatus === "VERIFICATION PENDING"
+                ? "Payment verified successfully. The enrolled service is now active."
+                : "Payment updated successfully."
+        });
     } catch (err) {
         if (connection) await connection.rollback();
         sendWriteError(res, err, "Failed to update payment.");

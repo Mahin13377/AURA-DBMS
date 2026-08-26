@@ -69,7 +69,7 @@ export default function EmployeeShell() {
         const count = Number(result.count || 0)
         if ((previousCount.current == null && count > 0) || (previousCount.current != null && count > previousCount.current)) {
           setNotificationToast(isHr
-            ? `${count} service request${count === 1 ? '' : 's'} waiting for HR review.`
+            ? `${count} action${count === 1 ? '' : 's'} waiting for HR review.`
             : `${count} assignment${count === 1 ? '' : 's'} waiting for your response.`)
           window.setTimeout(() => setNotificationToast(''), 4500)
         }
@@ -90,11 +90,25 @@ export default function EmployeeShell() {
     }
   }, [isHr, session.employeeId])
 
-  const openNotification = () => {
+  const openNotification = (item) => {
     // Opening an action does not complete it. The notification remains until the
     // database status changes after HR/provider actually responds.
     setNotificationOpen(false)
-    navigate(isHr ? '/employee/hr/assignments' : '/employee/provider/children')
+    if (!isHr) {
+      navigate('/employee/provider/children')
+      return
+    }
+    if (item?.type === 'PAYMENT_VERIFICATION') {
+      navigate('/employee/hr/parents', {
+        state: {
+          reviewPayment: true,
+          parentId: item.parentId,
+          paymentId: item.paymentId,
+        },
+      })
+      return
+    }
+    navigate('/employee/hr/assignments')
   }
 
   const logout = () => {
@@ -205,10 +219,10 @@ export default function EmployeeShell() {
             <div>
               <strong>{notificationData.count === 1 ? 'Action required' : `${notificationData.count} actions require your attention`}</strong>
               <span>{isHr
-                ? `${notificationData.notifications[0]?.childName || 'A child'} has a service request that still needs approval or provider assignment.`
+                ? notificationData.notifications[0]?.message || 'An HR action requires review.'
                 : `${notificationData.notifications[0]?.childName || 'A child'} has an assignment waiting for your response.`}</span>
             </div>
-            <button type="button" onClick={() => openNotification(notificationData.notifications[0])}>{isHr ? 'Review requests' : 'Respond now'}</button>
+            <button type="button" onClick={() => openNotification(notificationData.notifications[0])}>{isHr ? (notificationData.notifications[0]?.type === 'PAYMENT_VERIFICATION' ? 'Review payment' : 'Review requests') : 'Respond now'}</button>
           </div>
         )}
 

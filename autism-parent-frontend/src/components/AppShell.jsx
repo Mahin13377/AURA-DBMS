@@ -125,7 +125,8 @@ export default function AppShell() {
     return recentNotifications.filter((item) => !read.has(item.id))
   }, [recentNotifications, readIds])
 
-  // Pending payment records stay visible until an employee confirms them.
+  // Only unpaid charges remain action-required for the parent. A submitted
+  // payment becomes a normal status update while the employee verifies it.
   const attentionCount = pendingPayments.length + unreadRecentNotifications.length
 
   const markNotificationRead = (id) => {
@@ -276,8 +277,8 @@ export default function AppShell() {
         {pendingPayments.length > 0 && (
           <div className="persistent-action-banner parent-persistent-action" role="status">
             <div>
-              <strong>{pendingPayments.length === 1 ? 'Payment confirmation pending' : `${pendingPayments.length} payments awaiting confirmation`}</strong>
-              <span>{pendingPayments[0].childName}'s {pendingPayments[0].serviceName} payment is pending. After payment is received, an employee will record the method and update the status.</span>
+              <strong>{pendingPayments.length === 1 ? 'Payment action required' : `${pendingPayments.length} payments require action`}</strong>
+              <span>{pendingPayments[0].childName}'s {pendingPayments[0].serviceName} payment is due. Complete it, then submit it for employee verification.</span>
             </div>
             <button type="button" onClick={() => openNotification(pendingPayments[0])}>View details</button>
           </div>
