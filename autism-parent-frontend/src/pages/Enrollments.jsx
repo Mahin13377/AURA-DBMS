@@ -13,7 +13,7 @@ function journeyFor(item, payment) {
   const feeRequired = Number(item.fee || 0) > 0
 
   const assigned = Boolean(item.assignmentId)
-  const providerAccepted = assignmentStatus === 'ACTIVE'
+  const providerAccepted = ['ACTIVE', 'COMPLETED', 'INACTIVE'].includes(assignmentStatus)
   const paymentDone = !feeRequired || paymentStatus === 'PAID'
   const serviceActive = recordStatus === 'ACTIVE' || recordStatus === 'COMPLETED'
 
@@ -34,7 +34,7 @@ function displayStatusFor(item, payment) {
 
   if (recordStatus === 'CANCELLED' && paymentStatus === 'REFUND REQUESTED') return 'Cancelled · Refund requested'
   if (recordStatus === 'CANCELLED') return 'Cancelled'
-  if (recordStatus === 'COMPLETED') return 'Achieved'
+  if (recordStatus === 'COMPLETED') return 'Completed'
   if (recordStatus === 'ACTIVE') return 'Active'
   if (payment && paymentStatus === 'VERIFICATION PENDING' && assignmentStatus === 'ACTIVE') return 'Payment verification pending'
   if (payment && paymentStatus === 'PENDING' && assignmentStatus === 'ACTIVE') return 'Payment confirmation pending'

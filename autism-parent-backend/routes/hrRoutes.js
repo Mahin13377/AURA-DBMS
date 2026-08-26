@@ -1337,7 +1337,11 @@ app.get("/api/hr/:hrId/assignments", async (req, res) => {
 
         const assignments = await connection.execute(
             `SELECT sa.ASSIGNMENT_ID, sa.PROVIDER_ID, sa.RECORD_ID,
-                    TO_CHAR(sa.ASSIGNMENT_DATE,'YYYY-MM-DD') AS ASSIGNMENT_DATE, sa.STATUS,
+                    TO_CHAR(sa.ASSIGNMENT_DATE,'YYYY-MM-DD') AS ASSIGNMENT_DATE,
+                    CASE
+                        WHEN UPPER(NVL(csr.STATUS, 'Pending')) IN ('COMPLETED', 'INACTIVE') THEN csr.STATUS
+                        ELSE sa.STATUS
+                    END AS STATUS,
                     u.NAME AS PROVIDER_NAME, sp.SPECIALIZATION,
                     c.CHILD_ID, c.NAME AS CHILD_NAME, os.ORG_SER_ID, os.SERVICE_NAME
                FROM SERVICE_ASSIGNMENT sa
@@ -1356,8 +1360,10 @@ app.get("/api/hr/:hrId/assignments", async (req, res) => {
             `SELECT sp.PROVIDER_ID, u.NAME, sp.SPECIALIZATION,
                     (SELECT COUNT(*)
                        FROM SERVICE_ASSIGNMENT sa
+                       JOIN CHILD_SERVICE_RECORD csr ON csr.RECORD_ID = sa.RECORD_ID
                       WHERE sa.PROVIDER_ID = sp.PROVIDER_ID
-                        AND UPPER(NVL(sa.STATUS, 'Pending')) = 'ACTIVE') AS ACTIVE_ASSIGNMENT_COUNT,
+                        AND UPPER(NVL(sa.STATUS, 'Pending')) = 'ACTIVE'
+                        AND UPPER(NVL(csr.STATUS, 'Pending')) = 'ACTIVE') AS ACTIVE_ASSIGNMENT_COUNT,
                     (SELECT COUNT(*)
                        FROM SERVICE_ASSIGNMENT sa
                       WHERE sa.PROVIDER_ID = sp.PROVIDER_ID
@@ -1558,7 +1564,17 @@ app.put("/api/hr/:hrId/assignments/:assignmentId", async (req, res) => {
         if (!result.rowsAffected) return res.status(404).json({ error: "Assignment not found." });
         const normalizedAssignmentStatus = String(status).toUpperCase();
         if (normalizedAssignmentStatus === 'COMPLETED') {
-            await connection.execute(`UPDATE CHILD_SERVICE_RECORD SET STATUS='Completed' WHERE RECORD_ID=:recordId`, { recordId });
+            await connection.execute(
+                `UPDATE CHILD_SERVICE_RECORD
+                    SET STATUS='Completed', PROGRESS_LEVEL='Achieved'
+                  WHERE RECORD_ID=:recordId`,
+                { recordId }
+            );
+        } else if (normalizedAssignmentStatus === 'INACTIVE') {
+            await connection.execute(
+                `UPDATE CHILD_SERVICE_RECORD SET STATUS='Inactive' WHERE RECORD_ID=:recordId`,
+                { recordId }
+            );
         }
         await connection.commit();
         res.json({ message: "Assignment updated successfully." });

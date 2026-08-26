@@ -58,9 +58,12 @@ app.get("/api/providers/:employeeId/dashboard", async (req, res) => {
 
         const statsResult = await connection.execute(
             `SELECT
-                (SELECT COUNT(*) FROM SERVICE_ASSIGNMENT sa
+                (SELECT COUNT(*)
+                   FROM SERVICE_ASSIGNMENT sa
+                   JOIN CHILD_SERVICE_RECORD csr ON csr.RECORD_ID = sa.RECORD_ID
                   WHERE sa.PROVIDER_ID = :employeeId
-                    AND UPPER(sa.STATUS) = 'ACTIVE') AS ACTIVE_ASSIGNMENTS,
+                    AND UPPER(NVL(sa.STATUS, 'Pending')) = 'ACTIVE'
+                    AND UPPER(NVL(csr.STATUS, 'Pending')) = 'ACTIVE') AS ACTIVE_ASSIGNMENTS,
                 (SELECT COUNT(*) FROM SERVICE_ASSIGNMENT sa
                   WHERE sa.PROVIDER_ID = :employeeId
                     AND UPPER(NVL(sa.STATUS, 'Pending')) = 'PENDING') AS PENDING_ASSIGNMENTS,
@@ -100,7 +103,10 @@ app.get("/api/providers/:employeeId/dashboard", async (req, res) => {
             `SELECT
                 sa.ASSIGNMENT_ID,
                 sa.ASSIGNMENT_DATE,
-                sa.STATUS AS ASSIGNMENT_STATUS,
+                CASE
+                    WHEN UPPER(NVL(csr.STATUS, 'Pending')) IN ('COMPLETED', 'INACTIVE') THEN csr.STATUS
+                    ELSE sa.STATUS
+                END AS ASSIGNMENT_STATUS,
                 csr.RECORD_ID,
                 csr.PROGRESS_LEVEL,
                 csr.LAST_SESSION,
@@ -324,12 +330,42 @@ app.get("/api/providers/:employeeId/children", async (req, res) => {
             `SELECT
                 sa.ASSIGNMENT_ID,
                 sa.ASSIGNMENT_DATE,
-                sa.STATUS AS ASSIGNMENT_STATUS,
+                CASE
+                    WHEN UPPER(NVL(csr.STATUS, 'Pending')) IN ('COMPLETED', 'INACTIVE') THEN csr.STATUS
+                    ELSE sa.STATUS
+                END AS ASSIGNMENT_STATUS,
+                CASE
+                    WHEN UPPER(NVL(e.STATUS, 'Active')) = 'ACTIVE'
+                     AND UPPER(NVL(sa.STATUS, 'Pending')) IN ('ACTIVE', 'COMPLETED')
+                     AND UPPER(NVL(csr.STATUS, 'Pending')) IN ('ACTIVE', 'COMPLETED')
+                     AND sa.ASSIGNMENT_ID = (
+                         SELECT MAX(current_sa.ASSIGNMENT_ID)
+                           FROM SERVICE_ASSIGNMENT current_sa
+                          WHERE current_sa.RECORD_ID = sa.RECORD_ID
+                     )
+                    THEN 1 ELSE 0
+                END AS CAN_EDIT_MEDICAL,
+                CASE
+                    WHEN UPPER(NVL(e.STATUS, 'Active')) = 'ACTIVE'
+                     AND UPPER(NVL(sa.STATUS, 'Pending')) IN ('ACTIVE', 'COMPLETED')
+                     AND UPPER(NVL(csr.STATUS, 'Pending')) IN ('ACTIVE', 'COMPLETED')
+                     AND sa.ASSIGNMENT_ID = (
+                         SELECT MAX(current_sa.ASSIGNMENT_ID)
+                           FROM SERVICE_ASSIGNMENT current_sa
+                          WHERE current_sa.RECORD_ID = sa.RECORD_ID
+                     )
+                    THEN 1 ELSE 0
+                END AS CAN_EDIT_PROGRESS,
                 csr.RECORD_ID,
                 csr.ASSESSMENT_SUMMARY,
                 csr.SERVICE_GOAL,
                 csr.PROGRESS_LEVEL,
-                csr.STATUS AS RECORD_STATUS,
+                CASE
+                    WHEN UPPER(NVL(sa.STATUS, 'Pending')) = 'COMPLETED'
+                      OR UPPER(NVL(csr.STATUS, 'Pending')) = 'COMPLETED'
+                    THEN 'Completed'
+                    ELSE csr.STATUS
+                END AS RECORD_STATUS,
                 csr.LAST_SESSION,
                 c.CHILD_ID,
                 c.NAME AS CHILD_NAME,
@@ -360,6 +396,8 @@ app.get("/api/providers/:employeeId/children", async (req, res) => {
                ON os.ORG_SER_ID = csr.ORG_SER_ID
              JOIN ORGANISATION o
                ON o.ORG_ID = os.ORG_ID
+             JOIN EMPLOYEE e
+               ON e.EMPLOYEE_ID = sa.PROVIDER_ID
              WHERE sa.PROVIDER_ID = :employeeId
              ORDER BY
                CASE WHEN UPPER(sa.STATUS) = 'ACTIVE' THEN 0 ELSE 1 END,
@@ -527,6 +565,11 @@ async function providerCanUpdateRecord(connection, employeeId, recordId) {
            JOIN CHILD_SERVICE_RECORD csr ON csr.RECORD_ID = sa.RECORD_ID
           WHERE sa.PROVIDER_ID = :employeeId
             AND sa.RECORD_ID = :recordId
+            AND sa.ASSIGNMENT_ID = (
+                SELECT MAX(current_sa.ASSIGNMENT_ID)
+                  FROM SERVICE_ASSIGNMENT current_sa
+                 WHERE current_sa.RECORD_ID = sa.RECORD_ID
+            )
             AND UPPER(NVL(e.STATUS, 'Active')) = 'ACTIVE'
             AND UPPER(NVL(sa.STATUS, 'Pending')) = 'ACTIVE'
             AND UPPER(NVL(csr.STATUS, 'Pending')) = 'ACTIVE'`,
@@ -534,6 +577,48 @@ async function providerCanUpdateRecord(connection, employeeId, recordId) {
         { outFormat: oracledb.OUT_FORMAT_OBJECT }
     );
     return result.rows.length > 0;
+}
+
+// Progress corrections have a slightly wider permission than attendance.
+// The latest provider may correct the final assessment/goal/progress after completion,
+// but a completed service cannot be reopened or have new attendance recorded.
+async function providerCanUpdateProgressRecord(connection, employeeId, recordId) {
+    const result = await connection.execute(
+        `SELECT sa.ASSIGNMENT_ID,
+                sa.STATUS AS ASSIGNMENT_STATUS,
+                csr.STATUS AS RECORD_STATUS
+           FROM SERVICE_ASSIGNMENT sa
+           JOIN SERVICE_PROVIDER sp ON sp.PROVIDER_ID = sa.PROVIDER_ID
+           JOIN EMPLOYEE e ON e.EMPLOYEE_ID = sp.PROVIDER_ID
+           JOIN CHILD_SERVICE_RECORD csr ON csr.RECORD_ID = sa.RECORD_ID
+          WHERE sa.PROVIDER_ID = :employeeId
+            AND sa.RECORD_ID = :recordId
+            AND sa.ASSIGNMENT_ID = (
+                SELECT MAX(current_sa.ASSIGNMENT_ID)
+                  FROM SERVICE_ASSIGNMENT current_sa
+                 WHERE current_sa.RECORD_ID = sa.RECORD_ID
+            )
+            AND UPPER(NVL(e.STATUS, 'Active')) = 'ACTIVE'
+            AND UPPER(NVL(sa.STATUS, 'Pending')) IN ('ACTIVE', 'COMPLETED')
+            AND UPPER(NVL(csr.STATUS, 'Pending')) IN ('ACTIVE', 'COMPLETED')`,
+        { employeeId, recordId },
+        { outFormat: oracledb.OUT_FORMAT_OBJECT }
+    );
+
+    return result.rows[0] || null;
+}
+
+async function syncLastSessionFromAttendance(connection, recordId) {
+    await connection.execute(
+        `UPDATE CHILD_SERVICE_RECORD csr
+            SET LAST_SESSION = (
+                SELECT MAX(a.SESSION_DATE)
+                  FROM ATTENDANCE a
+                 WHERE a.RECORD_ID = csr.RECORD_ID
+            )
+          WHERE csr.RECORD_ID = :recordId`,
+        { recordId }
+    );
 }
 
 app.post("/api/providers/:employeeId/attendance", async (req, res) => {
@@ -580,6 +665,7 @@ app.post("/api/providers/:employeeId/attendance", async (req, res) => {
                 status: input.status
             }
         );
+        await syncLastSessionFromAttendance(connection, input.recordId);
 
         await connection.commit();
 
@@ -634,6 +720,7 @@ app.put("/api/providers/:employeeId/attendance", async (req, res) => {
         if (!result.rowsAffected) {
             return res.status(404).json({ error: "Attendance record not found." });
         }
+        await syncLastSessionFromAttendance(connection, input.recordId);
 
         await connection.commit();
 
@@ -688,7 +775,12 @@ app.get("/api/providers/:employeeId/progress", async (req, res) => {
                 csr.ASSESSMENT_SUMMARY,
                 csr.SERVICE_GOAL,
                 csr.PROGRESS_LEVEL,
-                csr.STATUS AS RECORD_STATUS,
+                CASE
+                    WHEN UPPER(NVL(sa.STATUS, 'Pending')) = 'COMPLETED'
+                      OR UPPER(NVL(csr.STATUS, 'Pending')) = 'COMPLETED'
+                    THEN 'Completed'
+                    ELSE csr.STATUS
+                END AS RECORD_STATUS,
                 TO_CHAR(csr.LAST_SESSION, 'YYYY-MM-DD') AS LAST_SESSION,
                 c.CHILD_ID,
                 c.NAME AS CHILD_NAME,
@@ -697,6 +789,17 @@ app.get("/api/providers/:employeeId/progress", async (req, res) => {
                 os.ORG_SER_ID,
                 os.SERVICE_NAME,
                 o.NAME AS ORGANISATION_NAME,
+                CASE
+                    WHEN UPPER(NVL(e.STATUS, 'Active')) = 'ACTIVE'
+                     AND UPPER(NVL(sa.STATUS, 'Pending')) IN ('ACTIVE', 'COMPLETED')
+                     AND UPPER(NVL(csr.STATUS, 'Pending')) IN ('ACTIVE', 'COMPLETED')
+                     AND sa.ASSIGNMENT_ID = (
+                         SELECT MAX(current_sa.ASSIGNMENT_ID)
+                           FROM SERVICE_ASSIGNMENT current_sa
+                          WHERE current_sa.RECORD_ID = sa.RECORD_ID
+                     )
+                    THEN 1 ELSE 0
+                END AS CAN_EDIT,
                 (SELECT COUNT(*)
                    FROM ATTENDANCE a
                   WHERE a.RECORD_ID = csr.RECORD_ID) AS SESSION_COUNT,
@@ -713,10 +816,24 @@ app.get("/api/providers/:employeeId/progress", async (req, res) => {
                ON os.ORG_SER_ID = csr.ORG_SER_ID
              JOIN ORGANISATION o
                ON o.ORG_ID = os.ORG_ID
+             JOIN EMPLOYEE e
+               ON e.EMPLOYEE_ID = sa.PROVIDER_ID
              WHERE sa.PROVIDER_ID = :employeeId
-               AND UPPER(NVL(sa.STATUS, 'Pending')) = 'ACTIVE'
-               AND UPPER(NVL(csr.STATUS, 'Pending')) = 'ACTIVE'
-             ORDER BY c.NAME, os.SERVICE_NAME`,
+               AND sa.ASSIGNMENT_ID = (
+                   SELECT MAX(provider_sa.ASSIGNMENT_ID)
+                     FROM SERVICE_ASSIGNMENT provider_sa
+                    WHERE provider_sa.PROVIDER_ID = sa.PROVIDER_ID
+                      AND provider_sa.RECORD_ID = sa.RECORD_ID
+               )
+               AND UPPER(NVL(sa.STATUS, 'Pending')) IN ('ACTIVE', 'COMPLETED', 'INACTIVE')
+               AND UPPER(NVL(csr.STATUS, 'Pending')) IN ('ACTIVE', 'COMPLETED', 'INACTIVE')
+             ORDER BY c.NAME,
+                      CASE UPPER(NVL(csr.STATUS, 'Pending'))
+                          WHEN 'ACTIVE' THEN 0
+                          WHEN 'COMPLETED' THEN 1
+                          ELSE 2
+                      END,
+                      os.SERVICE_NAME`,
             { employeeId },
             { outFormat: oracledb.OUT_FORMAT_OBJECT }
         );
@@ -736,7 +853,18 @@ function normalizeProgressInput(body) {
     const serviceGoal = body?.serviceGoal == null ? "" : String(body.serviceGoal).trim();
     const progressLevel = body?.progressLevel == null ? "" : String(body.progressLevel).trim();
     const status = body?.status == null ? "" : String(body.status).trim();
-    const lastSession = body?.lastSession == null ? "" : String(body.lastSession).trim();
+    const allowedProgressLevels = {
+        "NOT STARTED": "Not Started",
+        BEGINNING: "Beginning",
+        DEVELOPING: "Developing",
+        IMPROVING: "Improving",
+        ACHIEVED: "Achieved"
+    };
+    const allowedStatuses = {
+        ACTIVE: "Active",
+        COMPLETED: "Completed",
+        INACTIVE: "Inactive"
+    };
 
     if (!Number.isFinite(recordId)) {
         return { error: "A valid service record is required." };
@@ -750,35 +878,25 @@ function normalizeProgressInput(body) {
     if (progressLevel.length > 50) {
         return { error: "Progress level cannot exceed 50 characters." };
     }
+    if (progressLevel && !allowedProgressLevels[progressLevel.toUpperCase()]) {
+        return { error: "Progress level must be Not Started, Beginning, Developing, Improving or Achieved." };
+    }
     if (status.length > 30) {
         return { error: "Record status cannot exceed 30 characters." };
     }
-    if (status && !["ACTIVE", "COMPLETED", "INACTIVE"].includes(status.toUpperCase())) {
+    if (!allowedStatuses[status.toUpperCase()]) {
         return { error: "Record status must be Active, Completed or Inactive." };
     }
 
-    if (lastSession) {
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(lastSession)) {
-            return { error: "Last session date must use YYYY-MM-DD format." };
-        }
-        const [year, month, day] = lastSession.split("-").map(Number);
-        const parsedDate = new Date(Date.UTC(year, month - 1, day));
-        if (
-            parsedDate.getUTCFullYear() !== year ||
-            parsedDate.getUTCMonth() !== month - 1 ||
-            parsedDate.getUTCDate() !== day
-        ) {
-            return { error: "Last session date is invalid." };
-        }
-    }
+    const normalizedStatus = allowedStatuses[status.toUpperCase()];
+    const normalizedProgress = allowedProgressLevels[progressLevel.toUpperCase()] || null;
 
     return {
         recordId,
         assessmentSummary: assessmentSummary || null,
         serviceGoal: serviceGoal || null,
-        progressLevel: progressLevel || null,
-        status: status || null,
-        lastSession: lastSession || null
+        progressLevel: normalizedProgress,
+        status: normalizedStatus
     };
 }
 
@@ -803,8 +921,18 @@ app.put("/api/providers/:employeeId/progress/:recordId", async (req, res) => {
     try {
         connection = await getConnection();
 
-        if (!(await providerCanUpdateRecord(connection, employeeId, input.recordId))) {
-            return res.status(403).json({ error: "Only an active provider assignment can update this service record." });
+        const progressPermission = await providerCanUpdateProgressRecord(connection, employeeId, input.recordId);
+        if (!progressPermission) {
+            return res.status(403).json({ error: "Only the latest active or completed provider assignment can update this progress record." });
+        }
+
+        const assignmentStatus = String(progressPermission.ASSIGNMENT_STATUS || "").toUpperCase();
+        const recordStatus = String(progressPermission.RECORD_STATUS || "").toUpperCase();
+        const completedWorkflow = assignmentStatus === "COMPLETED" || recordStatus === "COMPLETED";
+        if (completedWorkflow && input.status !== "Completed") {
+            return res.status(409).json({
+                error: "A completed service cannot be reopened or made inactive from Progress. You may only correct its final assessment, service goal and progress level."
+            });
         }
 
         const result = await connection.execute(
@@ -812,15 +940,13 @@ app.put("/api/providers/:employeeId/progress/:recordId", async (req, res) => {
                 SET ASSESSMENT_SUMMARY = :assessmentSummary,
                     SERVICE_GOAL = :serviceGoal,
                     PROGRESS_LEVEL = :progressLevel,
-                    STATUS = :status,
-                    LAST_SESSION = TO_DATE(:lastSession, 'YYYY-MM-DD')
+                    STATUS = :status
               WHERE RECORD_ID = :recordId`,
             {
                 assessmentSummary: input.assessmentSummary,
                 serviceGoal: input.serviceGoal,
                 progressLevel: input.progressLevel,
                 status: input.status,
-                lastSession: input.lastSession,
                 recordId: input.recordId
             }
         );
@@ -829,17 +955,42 @@ app.put("/api/providers/:employeeId/progress/:recordId", async (req, res) => {
             return res.status(404).json({ error: "Service record not found." });
         }
 
+        if (["Completed", "Inactive"].includes(input.status)) {
+            await connection.execute(
+                `UPDATE SERVICE_ASSIGNMENT
+                    SET STATUS = :status
+                  WHERE PROVIDER_ID = :employeeId
+                    AND RECORD_ID = :recordId
+                    AND UPPER(NVL(STATUS, 'Pending')) = 'ACTIVE'
+                    AND ASSIGNMENT_ID = (
+                        SELECT MAX(current_sa.ASSIGNMENT_ID)
+                          FROM SERVICE_ASSIGNMENT current_sa
+                         WHERE current_sa.RECORD_ID = :recordId
+                    )`,
+                {
+                    status: input.status,
+                    employeeId,
+                    recordId: input.recordId
+                }
+            );
+        }
+
         await connection.commit();
 
         res.json({
-            message: "Progress record updated successfully.",
+            message: completedWorkflow
+                ? "Final progress updated. The service remains Completed."
+                : input.status === "Completed"
+                    ? "Progress saved. The service and provider assignment are now Completed."
+                    : input.status === "Inactive"
+                        ? "Progress saved. The service and provider assignment are now Inactive."
+                        : "Progress record updated successfully.",
             record: {
                 RECORD_ID: input.recordId,
                 ASSESSMENT_SUMMARY: input.assessmentSummary,
                 SERVICE_GOAL: input.serviceGoal,
                 PROGRESS_LEVEL: input.progressLevel,
-                RECORD_STATUS: input.status,
-                LAST_SESSION: input.lastSession
+                RECORD_STATUS: input.status
             }
         });
     } catch (err) {
@@ -919,18 +1070,28 @@ app.put("/api/providers/:employeeId/children/:childId/medical", async (req, res)
         connection = await getConnection();
 
         const assignment = await connection.execute(
-            `SELECT sa.ASSIGNMENT_ID
+            `SELECT sa.ASSIGNMENT_ID,
+                    sa.STATUS AS ASSIGNMENT_STATUS,
+                    csr.STATUS AS RECORD_STATUS
                FROM SERVICE_ASSIGNMENT sa
                JOIN CHILD_SERVICE_RECORD csr ON csr.RECORD_ID = sa.RECORD_ID
+               JOIN EMPLOYEE e ON e.EMPLOYEE_ID = sa.PROVIDER_ID
               WHERE sa.PROVIDER_ID = :employeeId
                 AND csr.CHILD_ID = :childId
-                AND UPPER(NVL(sa.STATUS, 'Pending')) = 'ACTIVE'
+                AND sa.ASSIGNMENT_ID = (
+                    SELECT MAX(current_sa.ASSIGNMENT_ID)
+                      FROM SERVICE_ASSIGNMENT current_sa
+                     WHERE current_sa.RECORD_ID = sa.RECORD_ID
+                )
+                AND UPPER(NVL(e.STATUS, 'Active')) = 'ACTIVE'
+                AND UPPER(NVL(sa.STATUS, 'Pending')) IN ('ACTIVE', 'COMPLETED')
+                AND UPPER(NVL(csr.STATUS, 'Pending')) IN ('ACTIVE', 'COMPLETED')
                 AND ROWNUM = 1`,
             { employeeId, childId },
             { outFormat: oracledb.OUT_FORMAT_OBJECT }
         );
         if (!assignment.rows.length) {
-            return res.status(403).json({ error: "Only an actively assigned provider can update this child's medical assessment." });
+            return res.status(403).json({ error: "Only the latest active or completed provider assignment can update this child's medical assessment." });
         }
 
         const result = await connection.execute(
@@ -949,7 +1110,12 @@ app.put("/api/providers/:employeeId/children/:childId/medical", async (req, res)
         if (!result.rowsAffected) return res.status(404).json({ error: "Child profile not found." });
         await connection.commit();
 
-        res.json({ message: "Medical assessment updated." });
+        res.json({
+            message: [assignment.rows[0].ASSIGNMENT_STATUS, assignment.rows[0].RECORD_STATUS]
+                .some((status) => String(status || "").toUpperCase() === "COMPLETED")
+                ? "Medical assessment corrected. The service remains Completed."
+                : "Medical assessment updated."
+        });
     } catch (err) {
         if (connection) await connection.rollback();
         sendWriteError(res, err, "Could not update medical assessment.");

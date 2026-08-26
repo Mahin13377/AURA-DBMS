@@ -65,7 +65,8 @@ export default function EmployeeProgress() {
       const currentId = keepSelection ? Number(selectedRecordId) : null
       const currentStillExists = nextRecords.find((item) => item.RECORD_ID === currentId)
       const requested = nextRecords.find((item) => String(item.RECORD_ID) === String(requestedRecordId))
-      const chosen = currentStillExists || requested || nextRecords[0] || null
+      const firstEditable = nextRecords.find((item) => Number(item.CAN_EDIT) === 1)
+      const chosen = currentStillExists || requested || firstEditable || nextRecords[0] || null
 
       setSelectedRecordId(chosen ? String(chosen.RECORD_ID) : '')
       setForm(recordToForm(chosen))
@@ -88,7 +89,8 @@ export default function EmployeeProgress() {
         const nextRecords = result.progressRecords || []
         setRecords(nextRecords)
         const requested = nextRecords.find((item) => String(item.RECORD_ID) === String(requestedRecordId))
-        const first = requested || nextRecords[0] || null
+        const firstEditable = nextRecords.find((item) => Number(item.CAN_EDIT) === 1)
+        const first = requested || firstEditable || nextRecords[0] || null
         setSelectedRecordId(first ? String(first.RECORD_ID) : '')
         setForm(recordToForm(first))
       } catch (err) {
@@ -106,6 +108,8 @@ export default function EmployeeProgress() {
     () => records.find((record) => String(record.RECORD_ID) === String(selectedRecordId)) || null,
     [records, selectedRecordId],
   )
+  const selectedCanEdit = Number(selectedRecord?.CAN_EDIT) === 1
+  const selectedIsCompleted = String(selectedRecord?.RECORD_STATUS || '').toUpperCase() === 'COMPLETED'
 
   const filteredRecords = useMemo(() => {
     const normalized = query.trim().toLowerCase()
@@ -124,12 +128,38 @@ export default function EmployeeProgress() {
     })
   }, [records, query, statusFilter])
 
-  const totals = useMemo(() => ({
-    all: records.length,
-    active: records.filter((item) => String(item.RECORD_STATUS || '').toUpperCase() === 'ACTIVE').length,
-    completed: records.filter((item) => String(item.RECORD_STATUS || '').toUpperCase() === 'COMPLETED').length,
-    sessions: records.reduce((sum, item) => sum + Number(item.SESSION_COUNT || 0), 0),
-  }), [records])
+  const totals = useMemo(() => {
+    // Statistics follow the selected child, while editing remains tied to
+    // the selected service record.
+    // Example: a child with Speech Therapy + Occupational Therapy shows both
+    // assigned services, but the editor still updates only the chosen record.
+    if (!selectedRecord) {
+      return {
+        all: 0,
+        active: 0,
+        completed: 0,
+        sessions: 0,
+      }
+    }
+
+    const childRecords = records.filter(
+      (record) => String(record.CHILD_ID) === String(selectedRecord.CHILD_ID),
+    )
+
+    return {
+      all: childRecords.length,
+      active: childRecords.filter(
+        (record) => String(record.RECORD_STATUS || '').toUpperCase() === 'ACTIVE',
+      ).length,
+      completed: childRecords.filter(
+        (record) => String(record.RECORD_STATUS || '').toUpperCase() === 'COMPLETED',
+      ).length,
+      sessions: childRecords.reduce(
+        (total, record) => total + Number(record.SESSION_COUNT || 0),
+        0,
+      ),
+    }
+  }, [records, selectedRecord])
 
   const selectRecord = (record) => {
     setSelectedRecordId(String(record.RECORD_ID))
@@ -154,6 +184,10 @@ export default function EmployeeProgress() {
       setError('Select an assigned child-service record first.')
       return
     }
+    if (!selectedCanEdit) {
+      setError('This service record is inactive and cannot be changed from Progress.')
+      return
+    }
 
     if (String(form.status || '').toUpperCase() === 'COMPLETED' && String(selectedRecord.RECORD_STATUS || '').toUpperCase() !== 'COMPLETED') {
       const confirmed = window.confirm(`Mark ${selectedRecord.CHILD_NAME}'s ${selectedRecord.SERVICE_NAME} service as Completed? This completes only this service record, not the child's profile.`)
@@ -162,10 +196,25 @@ export default function EmployeeProgress() {
 
     setSaving(true)
     try {
+      const normalizedForm = {
+        assessmentSummary: form.assessmentSummary,
+        serviceGoal: form.serviceGoal,
+        progressLevel: form.progressLevel,
+        status: String(form.status || '').trim()
+          .replace(/^active$/i, 'Active')
+          .replace(/^completed$/i, 'Completed')
+          .replace(/^inactive$/i, 'Inactive'),
+      }
+
+      if (!['Active', 'Completed', 'Inactive'].includes(normalizedForm.status)) {
+        setError('Record status must be Active, Completed or Inactive.')
+        return
+      }
+
       const result = await updateProviderProgress(
         session.employeeId,
         selectedRecord.RECORD_ID,
-        form,
+        normalizedForm,
       )
       setSuccess(result.message || 'Progress record updated successfully.')
 
@@ -213,13 +262,19 @@ export default function EmployeeProgress() {
           <div><span>Recorded sessions</span><strong>{loading ? '—' : totals.sessions}</strong></div>
         </div>
       </section>
+      <div className="progress-summary-context">
+        <UserRound size={16} />
+        <span>Overview for</span>
+        <strong>{selectedRecord?.CHILD_NAME || 'no child selected'}</strong>
+        <small>Cards combine all service records assigned to this child; the editor below changes only the selected service.</small>
+      </div>
 
       <section className="employee-panel progress-editor-panel">
         <div className="employee-panel-head progress-panel-head">
           <div>
             <div className="employee-section-kicker">UPDATE RECORD</div>
             <h2>{selectedRecord ? `${selectedRecord.CHILD_NAME} · ${selectedRecord.SERVICE_NAME}` : 'Progress editor'}</h2>
-            <p>Update assessment, service goal, progress, last session, and the status of this specific therapy/service record. Completing a service does not deactivate the child profile.</p>
+            <p>{selectedIsCompleted ? 'Correct the final assessment, service goal or progress level for this completed service. Its Completed status and attendance stay locked.' : selectedCanEdit ? 'Update assessment, service goal, progress and the status of this specific therapy/service record. Last session comes from Attendance.' : 'This inactive historical service record is available for review but can no longer be edited.'} Completing a service does not deactivate the child profile.</p>
           </div>
           <div className="attendance-source-chip"><FileText size={15} /> CHILD_SERVICE_RECORD</div>
         </div>
@@ -239,12 +294,15 @@ export default function EmployeeProgress() {
               <div><CalendarDays size={16} /><span>Sessions</span><strong>{selectedRecord.SESSION_COUNT || 0}</strong></div>
             </div>
 
+            {selectedIsCompleted && <div className="progress-readonly-notice"><CheckCircle2 size={17} /><div><strong>Completed service · final progress editable</strong><span>You can correct the assessment summary, service goal and progress level. Status and attendance remain locked.</span></div></div>}
+            {!selectedCanEdit && !selectedIsCompleted && <div className="progress-readonly-notice"><CheckCircle2 size={17} /><div><strong>Read-only record</strong><span>This service is {String(selectedRecord.RECORD_STATUS || 'not active').toLowerCase()}. Its saved assessment, goal, progress and attendance remain visible as history.</span></div></div>}
+
             <label className="progress-field progress-field-full">
               <span>Assessment summary</span>
               <textarea
                 value={form.assessmentSummary}
                 maxLength={500}
-                disabled={saving}
+                disabled={saving || !selectedCanEdit}
                 onChange={(event) => setForm((current) => ({ ...current, assessmentSummary: event.target.value }))}
                 placeholder="Current assessment findings..."
               />
@@ -256,7 +314,7 @@ export default function EmployeeProgress() {
               <textarea
                 value={form.serviceGoal}
                 maxLength={300}
-                disabled={saving}
+                disabled={saving || !selectedCanEdit}
                 onChange={(event) => setForm((current) => ({ ...current, serviceGoal: event.target.value }))}
                 placeholder="Goal for this service record..."
               />
@@ -267,7 +325,7 @@ export default function EmployeeProgress() {
               <span>Progress level</span>
               <select
                 value={form.progressLevel}
-                disabled={saving}
+                disabled={saving || !selectedCanEdit}
                 onChange={(event) => setForm((current) => ({ ...current, progressLevel: event.target.value }))}
               >
                 <option value="">Select progress level</option>
@@ -283,12 +341,16 @@ export default function EmployeeProgress() {
               <span>Record status</span>
               <select
                 value={form.status}
-                disabled={saving}
-                onChange={(event) => setForm((current) => ({ ...current, status: event.target.value }))}
+                disabled={saving || !selectedCanEdit || selectedIsCompleted}
+                onChange={(event) => setForm((current) => ({
+                  ...current,
+                  status: event.target.value,
+                  progressLevel: event.target.value === 'Completed' ? 'Achieved' : current.progressLevel,
+                }))}
               >
                 <option value="">Select status</option>
                 <option value="Active">Active</option>
-                <option value="Achieved">Completed</option>
+                <option value="Completed">Completed</option>
                 <option value="Inactive">Inactive</option>
               </select>
             </label>
@@ -298,14 +360,9 @@ export default function EmployeeProgress() {
               <input
                 type="date"
                 value={form.lastSession}
-                disabled={saving}
-                onChange={(event) =>
-                  setForm((current) => ({
-                    ...current,
-                    lastSession: event.target.value,
-                  }))
-                }
+                disabled
               />
+              <small>Automatically synchronized from Attendance</small>
             </label>
 
             <div className="progress-field progress-readonly-field">
@@ -317,11 +374,11 @@ export default function EmployeeProgress() {
             </div>
 
             <div className="progress-form-actions">
-              <button type="button" className="attendance-secondary-button" onClick={resetCurrent} disabled={saving}>
+              <button type="button" className="attendance-secondary-button" onClick={resetCurrent} disabled={saving || !selectedCanEdit}>
                 <X size={16} /> Reset changes
               </button>
-              <button type="submit" className="attendance-save-button" disabled={saving}>
-                <Save size={16} /> {saving ? 'Saving...' : 'Save progress'}
+              <button type="submit" className="attendance-save-button" disabled={saving || !selectedCanEdit}>
+                <Save size={16} /> {saving ? 'Saving...' : selectedIsCompleted ? 'Save final progress' : 'Save progress'}
               </button>
             </div>
           </form>
@@ -368,7 +425,7 @@ export default function EmployeeProgress() {
             {filteredRecords.map((record) => {
               const selected = String(record.RECORD_ID) === String(selectedRecordId)
               return (
-                <article className={`progress-record-card ${selected ? 'selected' : ''}`} key={record.ASSIGNMENT_ID}>
+                <article className={`progress-record-card ${selected ? 'selected' : ''} ${Number(record.CAN_EDIT) === 1 ? '' : 'read-only'}`} key={record.RECORD_ID}>
                   <div className="progress-record-avatar">{record.CHILD_NAME?.[0]?.toUpperCase() || 'C'}</div>
                   <div className="progress-record-main">
                     <div className="progress-record-title-row">
@@ -387,7 +444,9 @@ export default function EmployeeProgress() {
                     <p>{record.SERVICE_GOAL || 'No service goal recorded yet.'}</p>
                   </div>
                   <button className="progress-edit-button" type="button" onClick={() => selectRecord(record)}>
-                    <ClipboardPenLine size={15} /> {selected ? 'Editing' : 'Edit progress'}
+                    <ClipboardPenLine size={15} /> {selected
+                      ? (Number(record.CAN_EDIT) === 1 ? (String(record.RECORD_STATUS || '').toUpperCase() === 'COMPLETED' ? 'Editing final progress' : 'Editing') : 'Viewing')
+                      : (Number(record.CAN_EDIT) === 1 ? (String(record.RECORD_STATUS || '').toUpperCase() === 'COMPLETED' ? 'Edit final progress' : 'Edit progress') : 'View record')}
                   </button>
                 </article>
               )

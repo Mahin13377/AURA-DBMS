@@ -67,9 +67,11 @@ export default function EmployeeAttendance() {
       setAttendance(result.attendance || [])
       setForm((current) => {
         const requested = records.find((record) => String(record.RECORD_ID) === String(requestedRecordId))
+        const currentStillActive = records.find((record) => String(record.RECORD_ID) === String(current.recordId))
+        const chosen = currentStillActive || requested || records[0] || null
         return {
           ...current,
-          recordId: current.recordId || (requested?.RECORD_ID ? String(requested.RECORD_ID) : records[0]?.RECORD_ID ? String(records[0].RECORD_ID) : ''),
+          recordId: chosen?.RECORD_ID ? String(chosen.RECORD_ID) : '',
         }
       })
     } catch (err) {
@@ -84,17 +86,26 @@ export default function EmployeeAttendance() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session.employeeId, requestedRecordId])
 
+  const selectedRecord = assignedRecords.find((record) => String(record.RECORD_ID) === String(form.recordId))
+
+  // Overview statistics are child-level across all of the selected child's
+  // services. The attendance form remains tied to one service record.
+  const selectedAttendance = useMemo(() => {
+    if (!selectedRecord?.CHILD_ID) return []
+    return attendance.filter((row) => String(row.CHILD_ID) === String(selectedRecord.CHILD_ID))
+  }, [attendance, selectedRecord?.CHILD_ID])
+
   const totals = useMemo(() => {
-    const count = (status) => attendance.filter((row) => String(row.STATUS || '').toUpperCase() === status).length
+    const count = (status) => selectedAttendance.filter(
+      (row) => String(row.STATUS || '').toUpperCase() === status
+    ).length
     return {
-      total: attendance.length,
+      total: selectedAttendance.length,
       present: count('PRESENT'),
       absent: count('ABSENT'),
       late: count('LATE'),
     }
-  }, [attendance])
-
-  const selectedRecord = assignedRecords.find((record) => String(record.RECORD_ID) === String(form.recordId))
+  }, [selectedAttendance])
 
   const filteredAttendance = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase()
@@ -116,7 +127,7 @@ export default function EmployeeAttendance() {
   const resetForm = () => {
     setEditing(false)
     setForm({
-      recordId: assignedRecords[0]?.RECORD_ID ? String(assignedRecords[0].RECORD_ID) : '',
+      recordId: form.recordId || (assignedRecords[0]?.RECORD_ID ? String(assignedRecords[0].RECORD_ID) : ''),
       sessionDate: todayLocal(),
       status: 'Present',
     })
@@ -197,6 +208,12 @@ export default function EmployeeAttendance() {
           <div><span>Late</span><strong>{loading ? '—' : totals.late}</strong></div>
         </div>
       </section>
+      <div className="progress-summary-context attendance-summary-context">
+        <UserRound size={16} />
+        <span>Attendance overview for</span>
+        <strong>{selectedRecord?.CHILD_NAME || 'no child selected'}</strong>
+        <small>Cards combine recorded sessions from all services for this child; the form below records one selected service.</small>
+      </div>
 
       <section className="employee-panel attendance-entry-panel">
         <div className="employee-panel-head attendance-panel-head">
@@ -331,9 +348,9 @@ export default function EmployeeAttendance() {
                     <td>{row.RECORD_ID}</td>
                     <td><StatusBadge>{row.STATUS}</StatusBadge></td>
                     <td>
-                      <button className="attendance-edit-button" type="button" onClick={() => startEdit(row)}>
-                        <Pencil size={14} /> Edit
-                      </button>
+                      {assignedRecords.some((record) => String(record.RECORD_ID) === String(row.RECORD_ID))
+                        ? <button className="attendance-edit-button" type="button" onClick={() => startEdit(row)}><Pencil size={14} /> Edit</button>
+                        : <span className="read-only-label">Read only</span>}
                     </td>
                   </tr>
                 ))}

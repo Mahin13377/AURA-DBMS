@@ -106,10 +106,11 @@ export default function AssignedChildren() {
   }
 
   const startMedicalEdit = (child) => {
-    setMedicalEditId(child.CHILD_ID)
+    setMedicalEditId(child.RECORD_ID)
     setMedicalForm({
       diagnosisType: child.DIAGNOSIS_TYPE || '',
       severityLevel: child.SEVERITY_LEVEL || '',
+      communicationType: child.COMMUNICATION_LEVEL || '',
       medicalHistory: child.MEDICAL_HISTORY || '',
     })
     setError('')
@@ -124,7 +125,7 @@ export default function AssignedChildren() {
   const saveMedical = async (event, child) => {
     event.preventDefault()
     try {
-      setMedicalSaving(child.CHILD_ID)
+      setMedicalSaving(child.RECORD_ID)
       setError('')
       setSuccess('')
       const result = await updateProviderChildMedical(session.employeeId, child.CHILD_ID, medicalForm)
@@ -255,6 +256,9 @@ export default function AssignedChildren() {
           <div className="assigned-functional-list">
             {filteredChildren.map((child) => {
               const expanded = expandedId === child.ASSIGNMENT_ID
+              const canEditMedical = Number(child.CAN_EDIT_MEDICAL) === 1
+              const canEditProgress = Number(child.CAN_EDIT_PROGRESS) === 1
+              const completedAssignment = String(child.ASSIGNMENT_STATUS || '').toUpperCase() === 'COMPLETED'
 
               return (
                 <article className={`assigned-functional-card ${expanded ? 'expanded' : ''}`} key={child.ASSIGNMENT_ID}>
@@ -330,13 +334,13 @@ export default function AssignedChildren() {
                         </div>
                       </div>
 
-                      {String(child.ASSIGNMENT_STATUS || '').toUpperCase() === 'ACTIVE' && (
+                      {canEditProgress && (
                         <div className="assigned-care-actions">
-                          <button type="button" className="attendance-save-button" onClick={() => navigate(`/employee/provider/attendance?recordId=${child.RECORD_ID}`)}>
+                          {!completedAssignment && <button type="button" className="attendance-save-button" onClick={() => navigate(`/employee/provider/attendance?recordId=${child.RECORD_ID}`)}>
                             <CalendarDays size={15} /> Record attendance
-                          </button>
+                          </button>}
                           <button type="button" className="attendance-secondary-button" onClick={() => navigate(`/employee/provider/progress?recordId=${child.RECORD_ID}`)}>
-                            <Activity size={15} /> Update progress
+                            <Activity size={15} /> {completedAssignment ? 'Update final progress' : 'Update progress'}
                           </button>
                         </div>
                       )}
@@ -344,12 +348,12 @@ export default function AssignedChildren() {
                       <div className="assigned-detail-section assigned-medical-section">
                         <div className="assigned-detail-title assigned-medical-title">
                           <div><Stethoscope size={17} /><h4>Medical assessment</h4></div>
-                          {String(child.ASSIGNMENT_STATUS || '').toUpperCase() === 'ACTIVE' && medicalEditId !== child.CHILD_ID && (
-                            <button className="table-edit-button" type="button" onClick={() => startMedicalEdit(child)}><Edit3 size={14} /> Edit assessment</button>
+                          {canEditMedical && medicalEditId !== child.RECORD_ID && (
+                            <button className="table-edit-button" type="button" onClick={() => startMedicalEdit(child)}><Edit3 size={14} /> {completedAssignment ? 'Correct assessment' : 'Edit assessment'}</button>
                           )}
                         </div>
 
-                        {medicalEditId === child.CHILD_ID ? (
+                        {medicalEditId === child.RECORD_ID ? (
                           <form className="medical-assessment-form" onSubmit={(event) => saveMedical(event, child)}>
                             <label><span>Diagnosis type</span><input maxLength="100" value={medicalForm.diagnosisType} onChange={(event) => setMedicalForm({ ...medicalForm, diagnosisType: event.target.value })} placeholder="Enter the professional diagnosis" /></label>
                             <label><span>Communication type</span><select value={medicalForm.communicationType} onChange={(event) => setMedicalForm({ ...medicalForm, communicationType: event.target.value })}>
@@ -364,8 +368,8 @@ export default function AssignedChildren() {
                             <label><span>Severity level</span><select value={medicalForm.severityLevel} onChange={(event) => setMedicalForm({ ...medicalForm, severityLevel: event.target.value })}><option value="">Not assessed</option><option>Not Applicable</option><option>Level 1 - Mild</option><option>Level 2 - Moderate</option><option>Level 3 - High support</option></select></label>
                             <label className="medical-form-wide"><span>Medical history</span><textarea rows="3" maxLength="500" value={medicalForm.medicalHistory} onChange={(event) => setMedicalForm({ ...medicalForm, medicalHistory: event.target.value })} placeholder="Add relevant clinical history" /></label>
                             <div className="medical-form-actions">
-                              <button className="attendance-secondary-button" type="button" onClick={cancelMedicalEdit} disabled={medicalSaving === child.CHILD_ID}><X size={15} /> Cancel</button>
-                              <button className="attendance-save-button" type="submit" disabled={medicalSaving === child.CHILD_ID}><Save size={15} /> {medicalSaving === child.CHILD_ID ? 'Saving…' : 'Save assessment'}</button>
+                              <button className="attendance-secondary-button" type="button" onClick={cancelMedicalEdit} disabled={medicalSaving === child.RECORD_ID}><X size={15} /> Cancel</button>
+                              <button className="attendance-save-button" type="submit" disabled={medicalSaving === child.RECORD_ID}><Save size={15} /> {medicalSaving === child.RECORD_ID ? 'Saving…' : completedAssignment ? 'Save correction' : 'Save assessment'}</button>
                             </div>
                           </form>
                         ) : (

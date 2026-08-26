@@ -774,7 +774,16 @@ Frontend function:
 
 Purpose:
   Loads every child/service assignment for the provider, including child ADT
-  medical data, service information, progress and attendance count.
+  medical data, service information, progress and attendance count. The latest
+  Active or Completed assignment returns CAN_EDIT_MEDICAL = 1 and
+  CAN_EDIT_PROGRESS = 1; Inactive, Declined, Pending and superseded assignments
+  return 0. Legacy rows are also supported when one of SERVICE_ASSIGNMENT or
+  CHILD_SERVICE_RECORD is Active and the other is Completed.
+
+Frontend workflow:
+  Active assignments show Record attendance and Update progress. The latest
+  Completed assignment shows Update final progress but never re-enables
+  attendance. That button opens Progress with the exact RECORD_ID selected.
 
 Database:
   Reads SERVICE_PROVIDER, SERVICE_ASSIGNMENT, CHILD_SERVICE_RECORD,
@@ -800,6 +809,11 @@ Success response:
     "attendance": [...]
   }
 
+Frontend workflow:
+  Selecting a service record selects its child. The four attendance summary
+  cards combine that child's sessions across every service, while create/edit
+  actions remain tied to the chosen RECORD_ID.
+
 
 PROVIDER-06
 POST /api/providers/:employeeId/attendance
@@ -818,7 +832,8 @@ Allowed status:
   Present, Absent or Late.
 
 Purpose:
-  Inserts one ATTENDANCE row.
+  Inserts one ATTENDANCE row, then synchronizes CHILD_SERVICE_RECORD.LAST_SESSION
+  to the latest recorded attendance date for that service.
 
 Rules:
   - Provider, assignment and service record must all be Active.
@@ -839,7 +854,8 @@ Body:
   Same as PROVIDER-06.
 
 Purpose:
-  Updates ATTENDANCE.STATUS for an existing record/date combination.
+  Updates ATTENDANCE.STATUS for an existing record/date combination and keeps
+  CHILD_SERVICE_RECORD.LAST_SESSION synchronized with attendance history.
 
 Rules:
   The provider must still have an Active assignment and service record.
@@ -852,8 +868,13 @@ Frontend function:
   getProviderProgress(employeeId)
 
 Purpose:
-  Loads active assigned service records available for progress updates. It also
-  returns diagnosis, severity, service information and attendance totals.
+  Loads the provider's latest Active, Completed and Inactive child-service
+  records. Active current assignments return CAN_EDIT = 1 for full progress
+  editing. The latest Completed assignment also returns CAN_EDIT = 1 so its
+  final assessment, service goal and progress level can be corrected; its
+  Completed status and attendance remain locked. Inactive history returns
+  CAN_EDIT = 0. Diagnosis, severity, service information and attendance totals
+  are included.
 
 Success:
   { "progressRecords": [...] }
@@ -870,19 +891,34 @@ Body:
     "assessmentSummary": "Maximum 500 characters",
     "serviceGoal": "Maximum 300 characters",
     "progressLevel": "Maximum 50 characters",
-    "status": "Active",
-    "lastSession": "YYYY-MM-DD"
+    "status": "Active"
   }
 
 Allowed record status:
   Active, Completed or Inactive.
 
-Purpose:
-  Updates ASSESSMENT_SUMMARY, SERVICE_GOAL, PROGRESS_LEVEL, STATUS and
-  LAST_SESSION in CHILD_SERVICE_RECORD.
+Allowed progress level:
+  Not Started, Beginning, Developing, Improving or Achieved.
 
-Rule:
-  Only the actively assigned provider can update the record.
+Purpose:
+  Updates ASSESSMENT_SUMMARY, SERVICE_GOAL, PROGRESS_LEVEL and STATUS in
+  CHILD_SERVICE_RECORD. LAST_SESSION is read-only here and is synchronized by
+  attendance writes. Completed or Inactive also updates the current
+  SERVICE_ASSIGNMENT to the same status so the provider dashboard, Assigned
+  Children page and Progress history stay consistent.
+
+Rules:
+  - The latest Active provider assignment can update the full progress record.
+  - The latest Completed provider assignment can correct ASSESSMENT_SUMMARY,
+    SERVICE_GOAL and PROGRESS_LEVEL, but the API keeps STATUS = Completed. It
+    cannot reopen the service or add attendance.
+  - If older data has one status Active and the other Completed, the API treats
+    the workflow as Completed. Saving progress synchronizes both records to
+    Completed.
+  - The frontend sends the provider's selected progress level without forcing a
+    Completed record to Achieved. Beginning, Developing, Improving and Achieved
+    therefore remain valid final progress values.
+  - Inactive records remain read-only history.
 
 
 PROVIDER-10
@@ -909,6 +945,7 @@ Body:
   {
     "diagnosisType": "Diagnosis or null",
     "severityLevel": "AURA severity option or null",
+    "communicationType": "Communication option or null",
     "medicalHistory": "Maximum 500 characters or null"
   }
 
@@ -917,11 +954,20 @@ Purpose:
   MEDICAL_INFO.BLOOD_GROUP.
 
 Authorization:
-  The provider must have an Active SERVICE_ASSIGNMENT linked through
-  CHILD_SERVICE_RECORD to this child. Otherwise the API returns 403.
+  The provider must own the latest matching Active or Completed
+  SERVICE_ASSIGNMENT linked through CHILD_SERVICE_RECORD to this child. The
+  provider employee account must remain Active. Inactive, Declined, Pending and
+  superseded assignments return 403. A correction never reopens a Completed
+  service and does not unlock attendance. Legacy Active/Completed status
+  mismatches are accepted so previously completed assignments remain editable.
 
 Database:
   Updates CHILD_PROFILE using MEDICAL_INFO_TYPE.
+
+Important:
+  Medical assessment is child-level data, not service-record data. A correction
+  is therefore visible to the parent, HR and every authorised provider viewing
+  that child.
 
 
 11. HR ADMIN APIs - routes/hrRoutes.js (33 ENDPOINTS)
@@ -1390,8 +1436,10 @@ Body:
   }
 
 Purpose:
-  Edits an organisation-owned assignment. Marking it Completed also marks the
-  linked CHILD_SERVICE_RECORD Completed.
+  Edits an organisation-owned assignment. Completed also marks the linked
+  CHILD_SERVICE_RECORD Completed with progress Achieved. Inactive marks the
+  linked service record Inactive. Provider workload counts include only rows
+  where both the assignment and service record are Active.
 
 Workflow protection:
   - HR cannot turn Pending into Active; provider acceptance must do that.
@@ -1726,6 +1774,11 @@ Parent service workflow:
 In My Enrollments, the final journey label is Enrolled and becomes complete
 when CHILD_SERVICE_RECORD.STATUS becomes Active (or remains complete after the
 record later becomes Completed).
+
+The service-status badge displays Completed for a completed service. Achieved
+is reserved for PROGRESS_LEVEL. The Provider accepted journey step remains
+complete when the latest assignment later changes from Active to Completed or
+Inactive.
 
 Parent cancellation can occur before provider acceptance, after acceptance, or
 after payment. Cancellation closes open assignments. Pending charges become

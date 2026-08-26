@@ -19,8 +19,9 @@ export function ageFromDateOfBirth(value) {
 export function progressPercent(level) {
   const value = String(level || '').trim().toLowerCase()
   if (!value || value === 'not started' || value === 'pending') return 0
-  if (value.includes('begin')) return 30
-  if (value.includes('improv')) return 65
-  if (value.includes('complete')) return 100
-  return 45
+  if (value === 'beginning') return 25
+  if (value === 'developing') return 50
+  if (value === 'improving') return 75
+  if (value === 'achieved' || value === 'completed') return 100
+  return 0
 }
