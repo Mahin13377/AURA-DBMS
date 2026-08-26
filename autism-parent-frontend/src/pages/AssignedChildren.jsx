@@ -68,7 +68,7 @@ export default function AssignedChildren() {
   const [actionId, setActionId] = useState(null)
   const [success, setSuccess] = useState('')
   const [medicalEditId, setMedicalEditId] = useState(null)
-  const [medicalForm, setMedicalForm] = useState({ diagnosisType: '', severityLevel: '', medicalHistory: '' })
+  const [medicalForm, setMedicalForm] = useState({ diagnosisType: '', severityLevel: '', communicationType: '', medicalHistory: '' })
   const [medicalSaving, setMedicalSaving] = useState(null)
 
   const load = async () => {
@@ -118,7 +118,7 @@ export default function AssignedChildren() {
 
   const cancelMedicalEdit = () => {
     setMedicalEditId(null)
-    setMedicalForm({ diagnosisType: '', severityLevel: '', medicalHistory: '' })
+    setMedicalForm({ diagnosisType: '', severityLevel: '', communicationType: '', medicalHistory: '' })
   }
 
   const saveMedical = async (event, child) => {
@@ -352,6 +352,15 @@ export default function AssignedChildren() {
                         {medicalEditId === child.CHILD_ID ? (
                           <form className="medical-assessment-form" onSubmit={(event) => saveMedical(event, child)}>
                             <label><span>Diagnosis type</span><input maxLength="100" value={medicalForm.diagnosisType} onChange={(event) => setMedicalForm({ ...medicalForm, diagnosisType: event.target.value })} placeholder="Enter the professional diagnosis" /></label>
+                            <label><span>Communication type</span><select value={medicalForm.communicationType} onChange={(event) => setMedicalForm({ ...medicalForm, communicationType: event.target.value })}>
+                              <option value="">Select communication type</option>
+                              <option value="Verbal">Verbal</option>
+                              <option value="Limited Verbal">Limited Verbal</option>
+                              <option value="Non-Verbal">Non-Verbal</option>
+                              <option value="AAC User">AAC User</option>
+                              <option value="Sign Language">Sign Language</option>
+                              <option value="Other">Other</option>
+                            </select></label>
                             <label><span>Severity level</span><select value={medicalForm.severityLevel} onChange={(event) => setMedicalForm({ ...medicalForm, severityLevel: event.target.value })}><option value="">Not assessed</option><option>Not Applicable</option><option>Level 1 - Mild</option><option>Level 2 - Moderate</option><option>Level 3 - High support</option></select></label>
                             <label className="medical-form-wide"><span>Medical history</span><textarea rows="3" maxLength="500" value={medicalForm.medicalHistory} onChange={(event) => setMedicalForm({ ...medicalForm, medicalHistory: event.target.value })} placeholder="Add relevant clinical history" /></label>
                             <div className="medical-form-actions">
@@ -364,6 +373,7 @@ export default function AssignedChildren() {
                             <div className="assigned-detail-grid">
                               <DetailItem label="Diagnosis" value={child.DIAGNOSIS_TYPE} />
                               <DetailItem label="Severity" value={child.SEVERITY_LEVEL} />
+                              <DetailItem label="Communication" value={child.COMMUNICATION_LEVEL} />
                             </div>
                             <div className="assigned-long-detail"><span>Medical history</span><p>{child.MEDICAL_HISTORY || 'Not recorded'}</p></div>
                           </>

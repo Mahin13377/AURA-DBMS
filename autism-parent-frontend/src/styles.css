@@ -3822,3 +3822,113 @@ body,
   .medical-form-actions { display: grid; grid-template-columns: 1fr 1fr; }
   .assigned-medical-title { align-items: flex-start; }
 }
+
+
+/* ===== AURA readability upgrade: Provider + HR workspaces ===== */
+/* Reduce dashboard density and improve scanning */
+
+.employee-page,
+.hr-page,
+.provider-page {
+  font-size: 15px;
+}
+
+.employee-page h1,
+.hr-page h1,
+.provider-page h1 {
+  font-size: 30px;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+.employee-page h2,
+.hr-page h2,
+.provider-page h2,
+.section-title {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.employee-page .card,
+.hr-page .card,
+.provider-page .card {
+  padding: 24px;
+  border-radius: 18px;
+}
+
+.employee-page .card p,
+.hr-page .card p,
+.provider-page .card p {
+  font-size: 15px;
+}
+
+/* Larger labels and values */
+.employee-page label,
+.hr-page label,
+.provider-page label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.employee-page strong,
+.hr-page strong,
+.provider-page strong {
+  font-size: 16px;
+}
+
+/* Provider assigned child details */
+.assigned-child-card {
+  padding: 26px !important;
+}
+
+.assigned-child-card .medical-assessment,
+.assigned-child-card .care-information {
+  margin-top: 24px;
+}
+
+/* Give actions a clear hierarchy */
+.employee-page button,
+.hr-page button,
+.provider-page button {
+  min-height: 42px;
+  font-size: 15px;
+}
+
+/* HR tables: less cramped */
+.hr-page table,
+.employee-page table {
+  font-size: 15px;
+}
+
+.hr-page th,
+.employee-page th {
+  font-size: 13px;
+  padding: 16px;
+}
+
+.hr-page td,
+.employee-page td {
+  padding: 16px;
+}
+
+/* Avoid giant walls of information */
+.employee-detail-grid,
+.hr-detail-grid,
+.provider-detail-grid {
+  gap: 24px;
+}
+
+/* Better whitespace for forms */
+.medical-assessment-form,
+.form-grid {
+  gap: 18px;
+}
+
+/* Mobile preservation */
+@media (max-width: 900px) {
+  .employee-page h1,
+  .hr-page h1,
+  .provider-page h1 {
+    font-size: 24px;
+  }
+}

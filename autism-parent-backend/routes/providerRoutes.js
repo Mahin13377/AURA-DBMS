@@ -940,7 +940,8 @@ app.put("/api/providers/:employeeId/children/:childId/medical", async (req, res)
                         c.MEDICAL_INFO.BLOOD_GROUP,
                         :medicalHistory
                     ),
-                    SEVERITY_LEVEL = :severityLevel
+                    SEVERITY_LEVEL = :severityLevel,
+                    COMMUNICATION_LEVEL = :communicationType
               WHERE c.CHILD_ID = :childId`,
             { ...input, childId }
         );
