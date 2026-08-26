@@ -38,6 +38,7 @@ export default function Payments() {
   const pending = payments.filter((p) => String(p.status).toLowerCase() === 'pending').reduce((a, p) => a + Number(p.amount || 0), 0)
   const underReview = payments.filter((p) => String(p.status).toLowerCase() === 'verification pending').reduce((a, p) => a + Number(p.amount || 0), 0)
   const refundRequested = payments.filter((p) => String(p.status).toLowerCase() === 'refund requested').reduce((a, p) => a + Number(p.amount || 0), 0)
+  const refunded = payments.filter((p) => String(p.status).toLowerCase() === 'refunded').reduce((a, p) => a + Number(p.amount || 0), 0)
 
   const submitPayment = async (payment) => {
     const confirmed = window.confirm(
@@ -72,6 +73,7 @@ export default function Payments() {
         <StatCard icon={<ReceiptText size={20} />} label="Payment Due" value={`৳ ${pending}`} helper="Submit after completing payment" tone="amber" />
         <StatCard icon={<RefreshCcw size={20} />} label="Under Review" value={`৳ ${underReview}`} helper="Awaiting employee verification" tone="amber" />
         <StatCard icon={<RefreshCcw size={20} />} label="Refund Requested" value={`৳ ${refundRequested}`} helper="Waiting for HR review" tone="amber" />
+        <StatCard icon={<RefreshCcw size={20} />} label="Refunded" value={`৳ ${refunded}`} helper="Refund completed by HR" tone="green" />
       </div>
       <section className="panel top-gap">
         <div className="panel-head"><div><h2>Payment History</h2><p>For a Pending charge, complete the payment and submit it for verification. You never choose or record the payment method.</p></div></div>
@@ -99,6 +101,8 @@ export default function Payments() {
                           </button>
                         ) : paymentStatus === 'VERIFICATION PENDING' ? (
                           <span className="read-only-label">Employee verification pending</span>
+                        ) : paymentStatus === 'REFUNDED' ? (
+                          <span className="read-only-label">Refund received from HR</span>
                         ) : hasReceipt ? (
                           <button className="table-action" onClick={() => downloadReceipt(payment)}><Download size={15} /> Receipt</button>
                         ) : <span className="read-only-label">No action available</span>}
