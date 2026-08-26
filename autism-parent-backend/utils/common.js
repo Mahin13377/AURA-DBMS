@@ -46,12 +46,13 @@ function normalizeMedicalAssessment(body) {
     const diagnosisType = cleanText(body?.diagnosisType, 100) || null;
     const severityLevel = cleanText(body?.severityLevel, 50) || null;
     const medicalHistory = cleanText(body?.medicalHistory, 500) || null;
+    const communicationType = cleanText(body?.communicationType, 100) || null;
 
     if (!isValidAuraSeverity(severityLevel)) {
         return { error: "Severity level must use one of the available AURA options." };
     }
 
-    return { diagnosisType, severityLevel, medicalHistory };
+    return { diagnosisType, severityLevel, medicalHistory, communicationType };
 }
 
 function validDateText(value) {
