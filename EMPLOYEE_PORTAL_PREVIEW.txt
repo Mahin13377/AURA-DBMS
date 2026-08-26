@@ -33,7 +33,7 @@ HR Admin:
 
 | Organization                        | Service Provider |           Email        |   Password  |
 |                                     |                  |                        |             |
-| Hope Autism Center                  | Nadia Sultana    | `nadia6284@gmail.com`  | `N@4dS7#pL`  |
+| Hope Autism Center                  | Nadia Sultana    | `nadia6284@gmail.com`  | `N@4dS7#pL` |
 | Chattogram Child Development Center | Samia Islam      | `samia4068@gmail.com`  | `S#4mI8@vT` |
 | Rajshahi Special Care Foundation    | Rashed Kabir     | `rashed5179@gmail.com` | `R@8sK2#nM` |
 | Khulna Inclusive Learning Center    | Mahmud Hasan     | `mahmud7395@gmail.com` | `M#8hH3@qR` |
