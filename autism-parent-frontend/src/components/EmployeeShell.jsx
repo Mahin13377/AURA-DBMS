@@ -98,7 +98,7 @@ export default function EmployeeShell() {
       navigate('/employee/provider/children')
       return
     }
-    if (item?.type === 'PAYMENT_VERIFICATION') {
+    if (['PAYMENT_VERIFICATION', 'PAYMENT_REFUND'].includes(item?.type)) {
       navigate('/employee/hr/parents', {
         state: {
           reviewPayment: true,
@@ -222,7 +222,7 @@ export default function EmployeeShell() {
                 ? notificationData.notifications[0]?.message || 'An HR action requires review.'
                 : `${notificationData.notifications[0]?.childName || 'A child'} has an assignment waiting for your response.`}</span>
             </div>
-            <button type="button" onClick={() => openNotification(notificationData.notifications[0])}>{isHr ? (notificationData.notifications[0]?.type === 'PAYMENT_VERIFICATION' ? 'Review payment' : 'Review requests') : 'Respond now'}</button>
+            <button type="button" onClick={() => openNotification(notificationData.notifications[0])}>{isHr ? (notificationData.notifications[0]?.type === 'PAYMENT_REFUND' ? 'Review refund' : notificationData.notifications[0]?.type === 'PAYMENT_VERIFICATION' ? 'Review payment' : 'Review requests') : 'Respond now'}</button>
           </div>
         )}
 

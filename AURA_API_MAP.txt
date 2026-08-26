@@ -7,7 +7,7 @@ Database: Oracle Database 11g Express Edition
 Frontend: React + Vite
 Backend base URL: http://localhost:5000
 Frontend development URL: http://localhost:5173
-Total Express endpoints documented: 66
+Total Express endpoints documented: 67
 
 This document was verified against the actual source code in:
 
@@ -958,13 +958,16 @@ Purpose:
   Derives notifications for Pending parent service requests that currently have
   no Pending/Active assignment. A previous Declined assignment changes the type
   to REASSIGNMENT. It also returns Verification Pending payments that an HR
-  employee must confirm after recording the received payment method.
+  employee must confirm after recording the received payment method, plus
+  Refund Requested payments that need an explicit HR decision.
 
 Success:
   { "count": number, "notifications": [...] }
   A PAYMENT_VERIFICATION notification includes parentId and paymentId. The
   employee portal uses them to open the exact parent payment editor, preselect
   Paid, and ask HR to record the received payment method before confirmation.
+  A PAYMENT_REFUND notification uses the same IDs to open the exact refund
+  review, where HR can confirm Refunded or reject the request and keep Paid.
 
 
 HR-03
@@ -1082,7 +1085,7 @@ Purpose:
   record becomes Active only if an Active provider assignment exists.
 
 Allowed status:
-  Pending, Paid, Refund Requested, Refunded or Cancelled.
+  Pending, Verification Pending, Paid, Refund Requested, Refunded or Cancelled.
 
 Rules:
   - Payment method is required when status is changed to Paid.
@@ -1092,6 +1095,34 @@ Rules:
 
 Permission:
   Medium or High HR.
+
+
+HR-08A
+PUT /api/hr/:hrId/payments/:paymentId/refund
+
+Frontend function:
+  decideHrRefund(hrId, paymentId, decision)
+
+Body:
+  { "decision": "Approve" }
+
+Allowed decisions:
+  Approve or Reject.
+
+Purpose:
+  Processes an organisation-owned payment whose current status is Refund
+  Requested. Approve changes PAYMENT.STATUS to Refunded. Reject changes it
+  back to Paid. The cancelled child service record remains cancelled in both
+  cases; rejecting a refund does not reactivate the service.
+
+Rules:
+  - Only a current Refund Requested payment can be processed.
+  - HR should approve only after the money has actually been returned.
+  - Amount, original payment method and payment date are not edited here.
+  - The refund notification disappears after either decision is committed.
+
+Permission:
+  Medium or High HR. Low HR is read-only.
 
 
 HR-09

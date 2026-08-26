@@ -265,6 +265,13 @@ export function updateHrPayment(hrId, paymentId, payment) {
   })
 }
 
+export function decideHrRefund(hrId, paymentId, decision) {
+  return request(`/api/hr/${hrId}/payments/${paymentId}/refund`, {
+    method: 'PUT',
+    body: JSON.stringify({ decision }),
+  })
+}
+
 export function createOrganisationFacility(hrId, facility) {
   return request(`/api/hr/${hrId}/organisation/facilities`, {
     method: 'POST',

@@ -4,6 +4,7 @@ import { DollarSign, Edit3, Eye, PhoneCall, Plus, RefreshCw, Save, Search, Steth
 import { StatusBadge } from '../components/UI'
 import {
   createHrPayment,
+  decideHrRefund,
   deleteHrParent,
   getHrParentDetails,
   getHrParents,
@@ -229,7 +230,7 @@ export default function HrParents() {
       return
     }
     if (!data.canManagePayments || Number(payment.ORG_ID) !== Number(data.organisationId)) {
-      setError('You do not have permission to verify this organisation\'s payment.')
+      setError('You do not have permission to review this organisation\'s payment.')
       return
     }
 
@@ -269,6 +270,29 @@ export default function HrParents() {
         status: paymentForm.status,
         paymentDate: paymentForm.paymentDate || null,
       })
+      setMessage(result.message)
+      setPaymentEdit(null)
+      await openDetails(details.parent.USER_ID, true)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setPaymentSaving(false)
+    }
+  }
+
+  const saveRefundDecision = async (decision) => {
+    if (!paymentEdit || !details?.parent?.USER_ID) return
+    const approving = decision === 'Approve'
+    const confirmation = approving
+      ? 'Confirm that the money has actually been returned to the parent? This will mark the payment as Refunded.'
+      : 'Reject this refund request? The payment will return to Paid, but the cancelled service will remain cancelled.'
+    if (!window.confirm(confirmation)) return
+
+    setPaymentSaving(true)
+    setError('')
+    setMessage('')
+    try {
+      const result = await decideHrRefund(session.employeeId, paymentEdit.PAYMENT_ID, decision)
       setMessage(result.message)
       setPaymentEdit(null)
       await openDetails(details.parent.USER_ID, true)
@@ -405,20 +429,28 @@ export default function HrParents() {
             <h3>Payments <span>{details.payments?.length || 0}</span></h3>
             <div className="functional-table-wrap"><table className="functional-table parent-detail-table"><thead><tr><th>ID</th><th>Service</th><th>Amount</th><th>Date</th><th>Method</th><th>Status</th><th>Action</th></tr></thead><tbody>
               {(details.payments || []).map((row) => {
-                const awaitingVerification = String(row.STATUS || '').toUpperCase() === 'VERIFICATION PENDING'
-                return <tr key={row.PAYMENT_ID}><td>#{row.PAYMENT_ID}</td><td>{row.SERVICE_NAME}<small>{row.ORGANISATION_NAME}</small></td><td>৳ {row.AMOUNT ?? 0}</td><td>{row.PAYMENT_DATE || '—'}</td><td>{row.METHOD || '—'}</td><td><StatusBadge>{row.STATUS || 'Pending'}</StatusBadge></td><td>{details.canManagePayments && Number(row.ORG_ID) === Number(details.organisationId) ? <button className={`table-edit-button ${awaitingVerification ? 'payment-verify-button' : ''}`} type="button" onClick={() => startPaymentEdit(row, awaitingVerification)}>{awaitingVerification ? <DollarSign size={14} /> : <Edit3 size={14} />} {awaitingVerification ? 'Verify payment' : 'Edit'}</button> : <span className="read-only-label">View only</span>}</td></tr>
+                const paymentStatus = String(row.STATUS || '').toUpperCase()
+                const awaitingVerification = paymentStatus === 'VERIFICATION PENDING'
+                const awaitingRefund = paymentStatus === 'REFUND REQUESTED'
+                return <tr key={row.PAYMENT_ID}><td>#{row.PAYMENT_ID}</td><td>{row.SERVICE_NAME}<small>{row.ORGANISATION_NAME}</small></td><td>৳ {row.AMOUNT ?? 0}</td><td>{row.PAYMENT_DATE || '—'}</td><td>{row.METHOD || '—'}</td><td><StatusBadge>{row.STATUS || 'Pending'}</StatusBadge></td><td>{details.canManagePayments && Number(row.ORG_ID) === Number(details.organisationId) ? <button className={`table-edit-button ${awaitingVerification ? 'payment-verify-button' : ''} ${awaitingRefund ? 'payment-refund-button' : ''}`} type="button" onClick={() => startPaymentEdit(row, awaitingVerification)}>{awaitingRefund || awaitingVerification ? <DollarSign size={14} /> : <Edit3 size={14} />} {awaitingRefund ? 'Review refund' : awaitingVerification ? 'Verify payment' : 'Edit'}</button> : <span className="read-only-label">View only</span>}</td></tr>
               })}
               {!details.payments?.length && <tr><td colSpan="7" className="employee-empty-cell">No payment records.</td></tr>}
             </tbody></table></div>
 
-            {paymentEdit && <form id={`payment-review-${paymentEdit.PAYMENT_ID}`} className={`payment-management-form ${String(paymentEdit.STATUS || '').toUpperCase() === 'VERIFICATION PENDING' ? 'payment-verification-form' : ''}`} onSubmit={savePayment}>
-              <div className="payment-form-heading"><div><strong>{String(paymentEdit.STATUS || '').toUpperCase() === 'VERIFICATION PENDING' ? 'Verify' : 'Edit'} payment #{paymentEdit.PAYMENT_ID}</strong><small>{paymentEdit.SERVICE_NAME}</small></div><button className="icon-close-button" type="button" onClick={() => setPaymentEdit(null)}><X size={16} /></button></div>
-              {String(paymentEdit.STATUS || '').toUpperCase() === 'VERIFICATION PENDING' && <p className="payment-verification-note">The parent submitted this payment. Select the method you received, check the payment date, then save it as Paid. Confirming it activates the enrolled service.</p>}
-              <label><span>Amount *</span><input type="number" min="0.01" step="0.01" value={paymentForm.amount} onChange={(e) => setPaymentForm({ ...paymentForm, amount: e.target.value })} required /></label>
-              <label><span>Payment method {paymentForm.status === 'Paid' ? '*' : ''}</span><select required={paymentForm.status === 'Paid'} value={paymentForm.method} onChange={(e) => setPaymentForm({ ...paymentForm, method: e.target.value })}><option value="">Select payment method</option><option>Cash</option><option>Mobile Banking</option><option>Bank Transfer</option><option>Card</option></select></label>
-              <label><span>Status</span><select value={paymentForm.status} onChange={(e) => setPaymentForm({ ...paymentForm, status: e.target.value })}><option>Pending</option><option>Verification Pending</option><option>Paid</option><option>Refund Requested</option><option>Refunded</option><option>Cancelled</option></select></label>
-              <label><span>Payment date</span><input type="date" value={paymentForm.paymentDate} onChange={(e) => setPaymentForm({ ...paymentForm, paymentDate: e.target.value })} /></label>
-              <button className="attendance-save-button" disabled={paymentSaving}><Save size={15} /> {paymentSaving ? 'Saving…' : 'Save payment'}</button>
+            {paymentEdit && <form id={`payment-review-${paymentEdit.PAYMENT_ID}`} className={`payment-management-form ${String(paymentEdit.STATUS || '').toUpperCase() === 'VERIFICATION PENDING' ? 'payment-verification-form' : ''} ${String(paymentEdit.STATUS || '').toUpperCase() === 'REFUND REQUESTED' ? 'payment-refund-form' : ''}`} onSubmit={String(paymentEdit.STATUS || '').toUpperCase() === 'REFUND REQUESTED' ? (event) => event.preventDefault() : savePayment}>
+              <div className="payment-form-heading"><div><strong>{String(paymentEdit.STATUS || '').toUpperCase() === 'REFUND REQUESTED' ? 'Review refund for' : String(paymentEdit.STATUS || '').toUpperCase() === 'VERIFICATION PENDING' ? 'Verify' : 'Edit'} payment #{paymentEdit.PAYMENT_ID}</strong><small>{paymentEdit.SERVICE_NAME}</small></div><button className="icon-close-button" type="button" onClick={() => setPaymentEdit(null)}><X size={16} /></button></div>
+              {String(paymentEdit.STATUS || '').toUpperCase() === 'REFUND REQUESTED' ? <>
+                <p className="payment-refund-note">Only confirm the refund after the money has actually been returned. Rejecting the request keeps the payment as Paid; it does not reactivate the cancelled service.</p>
+                <div className="refund-review-summary"><div><span>Amount</span><strong>৳ {paymentEdit.AMOUNT ?? 0}</strong></div><div><span>Original method</span><strong>{paymentEdit.METHOD || 'Not recorded'}</strong></div><div><span>Payment date</span><strong>{paymentEdit.PAYMENT_DATE || 'Not recorded'}</strong></div><div><span>Current status</span><StatusBadge>{paymentEdit.STATUS}</StatusBadge></div></div>
+                <div className="refund-decision-actions"><button className="attendance-secondary-button" type="button" disabled={paymentSaving} onClick={() => saveRefundDecision('Reject')}><X size={15} /> Reject refund (keep Paid)</button><button className="attendance-save-button refund-confirm-button" type="button" disabled={paymentSaving} onClick={() => saveRefundDecision('Approve')}><DollarSign size={15} /> {paymentSaving ? 'Saving…' : 'Confirm refunded'}</button></div>
+              </> : <>
+                {String(paymentEdit.STATUS || '').toUpperCase() === 'VERIFICATION PENDING' && <p className="payment-verification-note">The parent submitted this payment. Select the method you received, check the payment date, then save it as Paid. Confirming it activates the enrolled service.</p>}
+                <label><span>Amount *</span><input type="number" min="0.01" step="0.01" value={paymentForm.amount} onChange={(e) => setPaymentForm({ ...paymentForm, amount: e.target.value })} required /></label>
+                <label><span>Payment method {paymentForm.status === 'Paid' ? '*' : ''}</span><select required={paymentForm.status === 'Paid'} value={paymentForm.method} onChange={(e) => setPaymentForm({ ...paymentForm, method: e.target.value })}><option value="">Select payment method</option><option>Cash</option><option>Mobile Banking</option><option>Bank Transfer</option><option>Card</option></select></label>
+                <label><span>Status</span><select value={paymentForm.status} onChange={(e) => setPaymentForm({ ...paymentForm, status: e.target.value })}><option>Pending</option><option>Verification Pending</option><option>Paid</option><option>Refund Requested</option><option>Refunded</option><option>Cancelled</option></select></label>
+                <label><span>Payment date</span><input type="date" value={paymentForm.paymentDate} onChange={(e) => setPaymentForm({ ...paymentForm, paymentDate: e.target.value })} /></label>
+                <button className="attendance-save-button" disabled={paymentSaving}><Save size={15} /> {paymentSaving ? 'Saving…' : 'Save payment'}</button>
+              </>}
             </form>}
           </div>
 

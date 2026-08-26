@@ -2837,6 +2837,60 @@ body,
   background:#fff8e8;
   white-space:nowrap;
 }
+.payment-refund-button {
+  border-color:#cf7569;
+  color:#a13d32;
+  background:#fff3f1;
+  white-space:nowrap;
+}
+.payment-refund-form {
+  border-color:#d8897f;
+  background:#fff8f7;
+  box-shadow:0 0 0 3px rgba(216,137,127,.14);
+}
+.payment-refund-note {
+  grid-column:1 / -1;
+  margin:0;
+  padding:10px 12px;
+  border-left:3px solid #bd5145;
+  border-radius:7px;
+  background:#ffebe8;
+  color:#79352e;
+  font-size:10px;
+  font-weight:700;
+  line-height:1.5;
+}
+.refund-review-summary {
+  grid-column:1 / -1;
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:9px;
+}
+.refund-review-summary > div {
+  display:grid;
+  gap:5px;
+  min-width:0;
+  padding:10px;
+  border:1px solid #ead8d5;
+  border-radius:9px;
+  background:#fff;
+}
+.refund-review-summary span { color:var(--muted); font-size:9px; font-weight:800; text-transform:uppercase; }
+.refund-review-summary strong { font-size:11px; }
+.refund-decision-actions {
+  grid-column:1 / -1;
+  display:flex;
+  justify-content:flex-end;
+  flex-wrap:wrap;
+  gap:9px;
+}
+.refund-confirm-button { background:#a94438; border-color:#a94438; }
+
+@media (max-width: 760px) {
+  .refund-review-summary { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .refund-decision-actions { justify-content:stretch; }
+  .refund-decision-actions button { flex:1; }
+}
 
 .organisation-facilities-panel { margin-top:18px; }
 .facility-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin-top:14px; }
