@@ -133,6 +133,121 @@ export default function HrDashboard() {
         </aside>
       </section>
 
+      <section className="employee-dashboard-grid employee-dashboard-grid-wide">
+        <div className="employee-panel">
+          <div className="employee-panel-head compact">
+            <div>
+              <div className="employee-section-kicker">ORACLE CURSOR REPORT</div>
+              <h2>Provider workload</h2>
+              <p>Live assignment totals returned by PR_GET_PROVIDER_WORKLOAD.</p>
+            </div>
+          </div>
+          <div className="employee-table-wrap">
+            <table className="employee-table">
+              <thead><tr><th>Provider</th><th>Pending</th><th>Active</th><th>Completed</th><th>Schedules</th></tr></thead>
+              <tbody>
+                {(data?.providerWorkload || []).map((provider) => (
+                  <tr key={provider.PROVIDER_ID}>
+                    <td><strong>{provider.PROVIDER_NAME}</strong><small>{provider.SPECIALIZATION}</small></td>
+                    <td>{provider.PENDING_ASSIGNMENTS}</td>
+                    <td>{provider.ACTIVE_ASSIGNMENTS}</td>
+                    <td>{provider.COMPLETED_ASSIGNMENTS}</td>
+                    <td>{provider.ACTIVE_SCHEDULES}</td>
+                  </tr>
+                ))}
+                {data && !data.providerWorkload?.length && <tr><td colSpan="5" className="employee-empty-cell">No provider workload found.</td></tr>}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div className="employee-panel">
+          <div className="employee-panel-head compact">
+            <div>
+              <div className="employee-section-kicker">GROUP BY / HAVING</div>
+              <h2>Capacity alerts</h2>
+              <p>Services with five or fewer available places.</p>
+            </div>
+          </div>
+          <div className="employee-table-wrap">
+            <table className="employee-table">
+              <thead><tr><th>Service</th><th>Enrolled</th><th>Capacity</th><th>Slots left</th></tr></thead>
+              <tbody>
+                {(data?.capacityAlerts || []).map((service) => (
+                  <tr key={service.ORG_SER_ID}>
+                    <td><strong>{service.SERVICE_NAME}</strong></td>
+                    <td>{service.OPEN_ENROLLMENTS}</td>
+                    <td>{service.CAPACITY ?? '—'}</td>
+                    <td>{service.AVAILABLE_SLOTS ?? '—'}</td>
+                  </tr>
+                ))}
+                {data && !data.capacityAlerts?.length && <tr><td colSpan="4" className="employee-empty-cell">No low-capacity services.</td></tr>}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section className="employee-panel">
+        <div className="employee-panel-head compact">
+          <div>
+            <div className="employee-section-kicker">AGGREGATE PAYMENT REPORT</div>
+            <h2>Monthly payment summary</h2>
+            <p>COUNT, SUM and AVG results grouped by payment month.</p>
+          </div>
+        </div>
+        <div className="employee-table-wrap">
+          <table className="employee-table">
+            <thead><tr><th>Month</th><th>Transactions</th><th>Paid</th><th>Refunded</th><th>Average paid</th></tr></thead>
+            <tbody>
+              {(data?.paymentSummary || []).map((month) => (
+                <tr key={month.PAYMENT_MONTH}>
+                  <td><strong>{month.PAYMENT_MONTH}</strong></td>
+                  <td>{month.TRANSACTION_COUNT}</td>
+                  <td>৳ {Number(month.PAID_AMOUNT || 0).toLocaleString()}</td>
+                  <td>৳ {Number(month.REFUNDED_AMOUNT || 0).toLocaleString()}</td>
+                  <td>৳ {Number(month.AVERAGE_PAID_AMOUNT || 0).toLocaleString()}</td>
+                </tr>
+              ))}
+              {data && !data.paymentSummary?.length && <tr><td colSpan="5" className="employee-empty-cell">No dated payment transactions yet.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section className="employee-panel">
+        <div className="employee-panel-head compact">
+          <div>
+            <div className="employee-section-kicker">SERVICE ATTENDANCE REPORT</div>
+            <h2>Attendance by service</h2>
+            <p>Present, late, absent and excused totals from VW_SERVICE_ATTENDANCE_REPORT.</p>
+          </div>
+        </div>
+        <div className="employee-table-wrap">
+          <table className="employee-table">
+            <thead>
+              <tr><th>Service</th><th>Sessions</th><th>Present</th><th>Late</th><th>Absent</th><th>Excused</th><th>Rate</th></tr>
+            </thead>
+            <tbody>
+              {(data?.attendanceReport || []).map((service) => (
+                <tr key={service.ORG_SER_ID}>
+                  <td><strong>{service.SERVICE_NAME}</strong></td>
+                  <td>{service.TOTAL_SESSIONS}</td>
+                  <td>{service.PRESENT_COUNT}</td>
+                  <td>{service.LATE_COUNT}</td>
+                  <td>{service.ABSENT_COUNT}</td>
+                  <td>{service.EXCUSED_COUNT}</td>
+                  <td>{Number(service.ATTENDANCE_RATE || 0).toFixed(1)}%</td>
+                </tr>
+              ))}
+              {data && !data.attendanceReport?.length && (
+                <tr><td colSpan="7" className="employee-empty-cell">No attendance records yet.</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
       <section className="employee-panel employee-referral-panel">
         <div className="employee-panel-head">
           <div>

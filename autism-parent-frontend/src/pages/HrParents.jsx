@@ -304,12 +304,16 @@ export default function HrParents() {
   }
 
   const chargeActionFor = (row) => {
-    const hasPayment = (details?.payments || []).some((payment) => Number(payment.RECORD_ID) === Number(row.RECORD_ID))
+    const currentStatuses = new Set(['PENDING', 'VERIFICATION PENDING', 'PAID', 'REFUND REQUESTED'])
+    const hasCurrentPayment = (details?.payments || []).some((payment) => (
+      Number(payment.RECORD_ID) === Number(row.RECORD_ID)
+      && currentStatuses.has(String(payment.STATUS || 'Pending').toUpperCase())
+    ))
     const serviceCanBeCharged = ['PENDING', 'ACTIVE'].includes(String(row.STATUS || 'Pending').toUpperCase())
     const belongsToOrganisation = Number(row.ORG_ID) === Number(details?.organisationId)
 
     if (!belongsToOrganisation) return { allowed: false, label: 'Other organisation' }
-    if (hasPayment) return { allowed: false, label: 'Charge exists' }
+    if (hasCurrentPayment) return { allowed: false, label: 'Current charge exists' }
     if (!serviceCanBeCharged) return { allowed: false, label: 'Unavailable' }
     return { allowed: Boolean(details?.canManagePayments), label: details?.canManagePayments ? 'Create charge' : 'View only' }
   }
@@ -420,7 +424,7 @@ export default function HrParents() {
             {chargeRecord && <form className="payment-management-form" onSubmit={saveCharge}>
               <div className="payment-form-heading"><div><strong>Create charge</strong><small>Record #{chargeRecord.RECORD_ID} · {chargeRecord.SERVICE_NAME}</small></div><button className="icon-close-button" type="button" onClick={() => setChargeRecord(null)}><X size={16} /></button></div>
               <label><span>Amount *</span><input type="number" min="0.01" step="0.01" value={chargeForm.amount} onChange={(e) => setChargeForm({ ...chargeForm, amount: e.target.value })} required /></label>
-              <p className="field-help">The new charge is always Pending. After payment is received, edit the payment to record its method/date and mark it Paid.</p>
+              <p className="field-help">The new charge is Pending. The parent must submit it for verification; only then can HR record method/date and confirm it as Paid.</p>
               <button className="attendance-save-button" disabled={paymentSaving}><DollarSign size={15} /> {paymentSaving ? 'Saving…' : 'Create charge'}</button>
             </form>}
           </div>
@@ -432,7 +436,11 @@ export default function HrParents() {
                 const paymentStatus = String(row.STATUS || '').toUpperCase()
                 const awaitingVerification = paymentStatus === 'VERIFICATION PENDING'
                 const awaitingRefund = paymentStatus === 'REFUND REQUESTED'
-                return <tr key={row.PAYMENT_ID}><td>#{row.PAYMENT_ID}</td><td>{row.SERVICE_NAME}<small>{row.ORGANISATION_NAME}</small></td><td>৳ {row.AMOUNT ?? 0}</td><td>{row.PAYMENT_DATE || '—'}</td><td>{row.METHOD || '—'}</td><td><StatusBadge>{row.STATUS || 'Pending'}</StatusBadge></td><td>{details.canManagePayments && Number(row.ORG_ID) === Number(details.organisationId) ? <button className={`table-edit-button ${awaitingVerification ? 'payment-verify-button' : ''} ${awaitingRefund ? 'payment-refund-button' : ''}`} type="button" onClick={() => startPaymentEdit(row, awaitingVerification)}>{awaitingRefund || awaitingVerification ? <DollarSign size={14} /> : <Edit3 size={14} />} {awaitingRefund ? 'Review refund' : awaitingVerification ? 'Verify payment' : 'Edit'}</button> : <span className="read-only-label">View only</span>}</td></tr>
+                const editablePending = paymentStatus === 'PENDING'
+                const canAct = details.canManagePayments
+                  && Number(row.ORG_ID) === Number(details.organisationId)
+                  && (editablePending || awaitingVerification || awaitingRefund)
+                return <tr key={row.PAYMENT_ID}><td>#{row.PAYMENT_ID}</td><td>{row.SERVICE_NAME}<small>{row.ORGANISATION_NAME}</small></td><td>৳ {row.AMOUNT ?? 0}</td><td>{row.PAYMENT_DATE || '—'}</td><td>{row.METHOD || '—'}</td><td><StatusBadge>{row.STATUS || 'Pending'}</StatusBadge></td><td>{canAct ? <button className={`table-edit-button ${awaitingVerification ? 'payment-verify-button' : ''} ${awaitingRefund ? 'payment-refund-button' : ''}`} type="button" onClick={() => startPaymentEdit(row, awaitingVerification)}>{awaitingRefund || awaitingVerification ? <DollarSign size={14} /> : <Edit3 size={14} />} {awaitingRefund ? 'Review refund' : awaitingVerification ? 'Verify payment' : 'Edit pending charge'}</button> : <span className="read-only-label">Read only</span>}</td></tr>
               })}
               {!details.payments?.length && <tr><td colSpan="7" className="employee-empty-cell">No payment records.</td></tr>}
             </tbody></table></div>
@@ -445,10 +453,16 @@ export default function HrParents() {
                 <div className="refund-decision-actions"><button className="attendance-secondary-button" type="button" disabled={paymentSaving} onClick={() => saveRefundDecision('Reject')}><X size={15} /> Reject refund (keep Paid)</button><button className="attendance-save-button refund-confirm-button" type="button" disabled={paymentSaving} onClick={() => saveRefundDecision('Approve')}><DollarSign size={15} /> {paymentSaving ? 'Saving…' : 'Confirm refunded'}</button></div>
               </> : <>
                 {String(paymentEdit.STATUS || '').toUpperCase() === 'VERIFICATION PENDING' && <p className="payment-verification-note">The parent submitted this payment. Select the method you received, check the payment date, then save it as Paid. Confirming it activates the enrolled service.</p>}
-                <label><span>Amount *</span><input type="number" min="0.01" step="0.01" value={paymentForm.amount} onChange={(e) => setPaymentForm({ ...paymentForm, amount: e.target.value })} required /></label>
-                <label><span>Payment method {paymentForm.status === 'Paid' ? '*' : ''}</span><select required={paymentForm.status === 'Paid'} value={paymentForm.method} onChange={(e) => setPaymentForm({ ...paymentForm, method: e.target.value })}><option value="">Select payment method</option><option>Cash</option><option>Mobile Banking</option><option>Bank Transfer</option><option>Card</option></select></label>
-                <label><span>Status</span><select value={paymentForm.status} onChange={(e) => setPaymentForm({ ...paymentForm, status: e.target.value })}><option>Pending</option><option>Verification Pending</option><option>Paid</option><option>Refund Requested</option><option>Refunded</option><option>Cancelled</option></select></label>
-                <label><span>Payment date</span><input type="date" value={paymentForm.paymentDate} onChange={(e) => setPaymentForm({ ...paymentForm, paymentDate: e.target.value })} /></label>
+                <label><span>Amount *</span><input type="number" min="0.01" step="0.01" value={paymentForm.amount} disabled={String(paymentEdit.STATUS || '').toUpperCase() === 'VERIFICATION PENDING'} onChange={(e) => setPaymentForm({ ...paymentForm, amount: e.target.value })} required /></label>
+                {String(paymentEdit.STATUS || '').toUpperCase() === 'VERIFICATION PENDING' && <>
+                  <label><span>Payment method *</span><select required value={paymentForm.method} onChange={(e) => setPaymentForm({ ...paymentForm, method: e.target.value })}><option value="">Select payment method</option><option>Cash</option><option>Mobile Banking</option><option>Bank Transfer</option><option>Card</option></select></label>
+                  <label><span>Status</span><input value="Paid" disabled /></label>
+                  <label><span>Payment date</span><input type="date" value={paymentForm.paymentDate} onChange={(e) => setPaymentForm({ ...paymentForm, paymentDate: e.target.value })} /></label>
+                </>}
+                {String(paymentEdit.STATUS || '').toUpperCase() === 'PENDING' && <>
+                  <label><span>Status</span><input value="Pending" disabled /></label>
+                  <p className="field-help">Only the charge amount can be corrected while Pending. The parent must submit payment before HR can record method/date and confirm Paid.</p>
+                </>}
                 <button className="attendance-save-button" disabled={paymentSaving}><Save size={15} /> {paymentSaving ? 'Saving…' : 'Save payment'}</button>
               </>}
             </form>}

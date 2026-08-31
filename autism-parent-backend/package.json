@@ -6,7 +6,9 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node server.js",
-    "db:test": "node db-test.js"
+    "db:test": "node db-test.js",
+    "dbms:test": "node dbms-feature-test.js",
+    "workflow:test": "node workflow-source-test.js"
   },
   "keywords": [],
   "author": "",

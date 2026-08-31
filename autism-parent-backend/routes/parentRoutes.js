@@ -25,7 +25,7 @@ const { getConnection, oracledb } = require("../db");
 const {
     isValidAuraEmail, isValidAuraPhone, isValidAuraNid, isValidAuraGender,
     isValidAuraSeverity, isValidAuraBloodGroup, validDateText, isFutureDateText,
-    sendWriteError, nextNumericId
+    sendWriteError, nextSequenceValue
 } = require("../utils/common");
 const {
     parentText, parentNumber, resolveLocationId, parentExists, childBelongsToParent,
@@ -88,7 +88,7 @@ app.post("/api/parents/register", async (req, res) => {
             return res.status(409).json({ error: "An account with this NID already exists." });
         }
 
-        const userId = await nextNumericId(connection, "APP_USER", "USER_ID");
+        const userId = await nextSequenceValue(connection, "SEQ_APP_USER_ID");
         const locationId = await resolveLocationId(connection, district, area);
 
         await connection.execute(
@@ -438,46 +438,12 @@ app.get("/api/parents/:parentId/portal", async (req, res) => {
         );
 
         const enrollmentResult = await connection.execute(
-            `SELECT csr.RECORD_ID, csr.CHILD_ID, c.NAME AS CHILD_NAME,
-                    csr.ORG_SER_ID, os.SERVICE_NAME, os.FEE, os.DURATION,
-                    o.ORG_ID, o.NAME AS ORGANISATION_NAME,
-                    csr.ASSESSMENT_SUMMARY, csr.SERVICE_GOAL, csr.PROGRESS_LEVEL,
-                    csr.STATUS, TO_CHAR(csr.LAST_SESSION,'YYYY-MM-DD') AS LAST_SESSION,
-                    sa.ASSIGNMENT_ID, sa.PROVIDER_ID, sa.STATUS AS ASSIGNMENT_STATUS,
-                    u.NAME AS PROVIDER_NAME, sp.SPECIALIZATION,
-                    sch.AVAILABLE_DAY, sch.START_TIME, sch.END_TIME,
-                    (SELECT COUNT(*) FROM ATTENDANCE a WHERE a.RECORD_ID = csr.RECORD_ID) AS SESSION_COUNT,
-                    (SELECT COUNT(*) FROM ATTENDANCE a WHERE a.RECORD_ID = csr.RECORD_ID AND UPPER(a.STATUS) = 'PRESENT') AS PRESENT_COUNT
-               FROM CHILD_SERVICE_RECORD csr
-               JOIN CHILD_PROFILE c ON c.CHILD_ID = csr.CHILD_ID
-               JOIN ORGANISATION_SERVICE os ON os.ORG_SER_ID = csr.ORG_SER_ID
-               JOIN ORGANISATION o ON o.ORG_ID = os.ORG_ID
-               LEFT JOIN (
-                    SELECT RECORD_ID, MAX(ASSIGNMENT_ID) AS ASSIGNMENT_ID
-                      FROM SERVICE_ASSIGNMENT
-                     GROUP BY RECORD_ID
-               ) latest_sa ON latest_sa.RECORD_ID = csr.RECORD_ID
-               LEFT JOIN SERVICE_ASSIGNMENT sa
-                 ON sa.RECORD_ID = latest_sa.RECORD_ID
-                AND sa.ASSIGNMENT_ID = latest_sa.ASSIGNMENT_ID
-               LEFT JOIN SERVICE_PROVIDER sp ON sp.PROVIDER_ID = sa.PROVIDER_ID
-               LEFT JOIN APP_USER u ON u.USER_ID = sp.PROVIDER_ID
-               LEFT JOIN (
-                    SELECT PROVIDER_ID, ORG_SER_ID, MAX(SCH_ID) AS SCH_ID
-                      FROM SCHEDULE
-                     WHERE UPPER(NVL(STATUS,'ACTIVE')) = 'ACTIVE'
-                     GROUP BY PROVIDER_ID, ORG_SER_ID
-               ) latest_sch
-                 ON latest_sch.PROVIDER_ID = sa.PROVIDER_ID
-                AND latest_sch.ORG_SER_ID = csr.ORG_SER_ID
-               LEFT JOIN SCHEDULE sch
-                 ON sch.SCH_ID = latest_sch.SCH_ID
-                AND sch.PROVIDER_ID = latest_sch.PROVIDER_ID
-                AND sch.ORG_SER_ID = latest_sch.ORG_SER_ID
-              WHERE c.PARENT_ID = :parentId
-              ORDER BY CASE WHEN UPPER(NVL(csr.STATUS,'PENDING')) = 'ACTIVE' THEN 0
-                            WHEN UPPER(NVL(csr.STATUS,'PENDING')) = 'PENDING' THEN 1 ELSE 2 END,
-                       csr.LAST_SESSION DESC NULLS LAST, csr.RECORD_ID DESC`,
+            `SELECT *
+               FROM VW_ENROLLMENT_JOURNEY
+              WHERE PARENT_ID = :parentId
+              ORDER BY CASE WHEN UPPER(NVL(STATUS,'PENDING')) = 'ACTIVE' THEN 0
+                            WHEN UPPER(NVL(STATUS,'PENDING')) = 'PENDING' THEN 1 ELSE 2 END,
+                       LAST_SESSION DESC NULLS LAST, RECORD_ID DESC`,
             { parentId },
             { outFormat: oracledb.OUT_FORMAT_OBJECT }
         );
@@ -827,7 +793,7 @@ app.post("/api/parents/:parentId/children", async (req, res) => {
         connection = await getConnection();
         if (!(await parentExists(connection, parentId))) return res.status(404).json({ error: "Parent account not found." });
 
-        const childId = await nextNumericId(connection, "CHILD_PROFILE", "CHILD_ID");
+        const childId = await nextSequenceValue(connection, "SEQ_CHILD_ID");
         await connection.execute(
             `INSERT INTO CHILD_PROFILE
                 (CHILD_ID, PARENT_ID, NAME, MEDICAL_INFO, DATE_OF_BIRTH, GENDER,
@@ -943,7 +909,7 @@ app.post("/api/parents/:parentId/enrollments", async (req, res) => {
             }
         }
 
-        const recordId = await nextNumericId(connection, "CHILD_SERVICE_RECORD", "RECORD_ID");
+        const recordId = await nextSequenceValue(connection, "SEQ_SERVICE_RECORD_ID");
         await connection.execute(
             `INSERT INTO CHILD_SERVICE_RECORD
                 (RECORD_ID, CHILD_ID, ORG_SER_ID, ASSESSMENT_SUMMARY,
@@ -964,8 +930,7 @@ app.post("/api/parents/:parentId/enrollments", async (req, res) => {
 
 
 
-// Parent cancellation is allowed at any point before the service is completed.
-// Provider assignments and payment state are closed in the same transaction.
+// Oracle performs cancellation, assignment closure and payment/refund changes atomically.
 app.put("/api/parents/:parentId/enrollments/:recordId/cancel", async (req, res) => {
     const parentId = Number(req.params.parentId);
     const recordId = Number(req.params.recordId);
@@ -976,94 +941,43 @@ app.put("/api/parents/:parentId/enrollments/:recordId/cancel", async (req, res) 
     let connection;
     try {
         connection = await getConnection();
-
-        const recordResult = await connection.execute(
-            `SELECT csr.RECORD_ID, csr.STATUS,
-                    (SELECT COUNT(*)
-                       FROM SERVICE_ASSIGNMENT sa
-                      WHERE sa.RECORD_ID = csr.RECORD_ID
-                        AND UPPER(NVL(sa.STATUS, 'Pending')) IN ('PENDING','ACTIVE')) AS OPEN_ASSIGNMENTS,
-                    (SELECT COUNT(*)
-                       FROM SERVICE_ASSIGNMENT sa
-                      WHERE sa.RECORD_ID = csr.RECORD_ID
-                        AND UPPER(NVL(sa.STATUS, 'Pending')) = 'ACTIVE') AS ACCEPTED_ASSIGNMENTS,
-                    (SELECT COUNT(*)
-                       FROM PAYS py
-                       JOIN PAYMENT p ON p.PAYMENT_ID = py.PAYMENT_ID
-                      WHERE py.RECORD_ID = csr.RECORD_ID
-                        AND UPPER(NVL(p.STATUS, 'Pending')) = 'PAID') AS PAID_COUNT,
-                    (SELECT COUNT(*)
-                       FROM PAYS py
-                       JOIN PAYMENT p ON p.PAYMENT_ID = py.PAYMENT_ID
-                      WHERE py.RECORD_ID = csr.RECORD_ID
-                        AND UPPER(NVL(p.STATUS, 'Pending')) IN ('PENDING','VERIFICATION PENDING')) AS PENDING_PAYMENT_COUNT
-               FROM CHILD_SERVICE_RECORD csr
-               JOIN CHILD_PROFILE c ON c.CHILD_ID = csr.CHILD_ID
-              WHERE csr.RECORD_ID = :recordId
-                AND c.PARENT_ID = :parentId`,
-            { recordId, parentId },
+        const cancelReason = parentText(req.body?.reason, 500) || "Cancelled by parent";
+        const result = await connection.execute(
+            `BEGIN
+                 PR_CANCEL_SERVICE(:parentId, :recordId, :cancelReason, :refundRequested);
+             END;`,
+            {
+                parentId,
+                recordId,
+                cancelReason,
+                refundRequested: { dir: oracledb.BIND_OUT, type: oracledb.NUMBER }
+            }
+        );
+        const latestPaymentResult = await connection.execute(
+            `SELECT STATUS
+               FROM (
+                    SELECT p.STATUS
+                      FROM PAYS py
+                      JOIN PAYMENT p ON p.PAYMENT_ID = py.PAYMENT_ID
+                     WHERE py.PARENT_ID = :parentId
+                       AND py.RECORD_ID = :recordId
+                     ORDER BY p.PAYMENT_ID DESC
+               )
+              WHERE ROWNUM = 1`,
+            { parentId, recordId },
             { outFormat: oracledb.OUT_FORMAT_OBJECT }
         );
-
-        if (!recordResult.rows.length) {
-            return res.status(404).json({ error: "Service request not found." });
-        }
-
-        const row = recordResult.rows[0];
-        const currentStatus = String(row.STATUS || "Pending").toUpperCase();
-        if (currentStatus === "CANCELLED") {
-            return res.status(409).json({ error: "This service is already cancelled." });
-        }
-        if (currentStatus === "COMPLETED") {
-            return res.status(409).json({ error: "A completed service cannot be cancelled." });
-        }
-
-        await connection.execute(
-            `UPDATE SERVICE_ASSIGNMENT
-                SET STATUS = 'Cancelled'
-              WHERE RECORD_ID = :recordId
-                AND UPPER(NVL(STATUS, 'Pending')) IN ('PENDING','ACTIVE')`,
-            { recordId }
-        );
-        await connection.execute(
-            `UPDATE PAYMENT p
-                SET STATUS = CASE
-                    WHEN UPPER(NVL(p.STATUS, 'Pending')) = 'PAID' THEN 'Refund Requested'
-                    ELSE 'Cancelled'
-                END
-              WHERE UPPER(NVL(p.STATUS, 'Pending')) IN ('PENDING','VERIFICATION PENDING','PAID')
-                AND EXISTS (
-                    SELECT 1
-                      FROM PAYS py
-                     WHERE py.PAYMENT_ID = p.PAYMENT_ID
-                       AND py.RECORD_ID = :recordId
-                )`,
-            { recordId }
-        );
-        await connection.execute(
-            `UPDATE CHILD_SERVICE_RECORD
-                SET STATUS = 'Cancelled'
-              WHERE RECORD_ID = :recordId`,
-            { recordId }
-        );
         await connection.commit();
-        const hadPaidPayment = Number(row.PAID_COUNT || 0) > 0;
-        const hadPendingPayment = Number(row.PENDING_PAYMENT_COUNT || 0) > 0;
-        const providerAccepted = Number(row.ACCEPTED_ASSIGNMENTS || 0) > 0;
-        const hadAssignment = Number(row.OPEN_ASSIGNMENTS || 0) > 0;
-        const message = hadPaidPayment
+        const refundRequired = Number(result.outBinds.refundRequested || 0) === 1;
+        const paymentStatus = latestPaymentResult.rows[0]?.STATUS || null;
+        const message = refundRequired
             ? "Service cancelled. The paid charge is now marked Refund Requested for HR review."
-            : providerAccepted
-                ? "Service rejected and cancelled successfully."
-                : hadAssignment
-                    ? "Service request cancelled successfully."
-                    : "Service request withdrawn successfully.";
+            : "Service request and any open assignment were cancelled successfully.";
         res.json({
             message,
             status: "Cancelled",
-            assignmentStatus: hadAssignment ? "Cancelled" : null,
-            paymentStatus: hadPaidPayment ? "Refund Requested" : hadPendingPayment ? "Cancelled" : null,
-            refundRequired: hadPaidPayment
+            paymentStatus,
+            refundRequired
         });
     } catch (err) {
         if (connection) await connection.rollback();

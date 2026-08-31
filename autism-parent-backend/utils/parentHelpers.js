@@ -2,7 +2,7 @@
 
 
 const { oracledb } = require("../db");
-const { nextNumericId } = require("./common");
+const { nextSequenceValue } = require("./common");
 
 function parentText(value, maxLength = 1000) {
     return value == null ? "" : String(value).trim().slice(0, maxLength);
@@ -28,7 +28,7 @@ async function resolveLocationId(connection, district, area) {
     );
     if (existing.rows.length) return Number(existing.rows[0].LOCATION_ID);
 
-    const locationId = await nextNumericId(connection, "LOCATION", "LOCATION_ID");
+    const locationId = await nextSequenceValue(connection, "SEQ_LOCATION_ID");
     await connection.execute(
         `INSERT INTO LOCATION (LOCATION_ID, DISTRICT, AREA)
          VALUES (:locationId, :district, :area)`,

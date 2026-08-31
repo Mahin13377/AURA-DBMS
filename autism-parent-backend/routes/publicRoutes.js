@@ -88,43 +88,11 @@ app.get("/api/services", async (req, res) => {
 
         const result = await connection.execute(
             `SELECT
-                os.ORG_SER_ID,
-                os.SERVICE_NAME,
-                os.DESCRIPTION,
-                os.FEE,
-                os.CAPACITY,
-                os.DURATION,
-                os.AGE_GROUP,
-                o.ORG_ID,
-                o.NAME AS ORGANISATION_NAME,
-                o.OFFICIAL_EMAIL,
-                o.CONTACT,
-                o.OPERATING_HOUR,
-                l.DISTRICT,
-                l.AREA,
-                SUM(CASE WHEN UPPER(NVL(csr.STATUS, 'PENDING')) IN ('ACTIVE','PENDING') THEN 1 ELSE 0 END) AS ACTIVE_ENROLLMENTS
-             FROM ORGANISATION_SERVICE os
-             JOIN ORGANISATION o
-               ON o.ORG_ID = os.ORG_ID
-             LEFT JOIN LOCATION l
-               ON l.LOCATION_ID = o.LOC_ID
-             LEFT JOIN CHILD_SERVICE_RECORD csr
-               ON csr.ORG_SER_ID = os.ORG_SER_ID
-             GROUP BY
-                os.ORG_SER_ID,
-                os.SERVICE_NAME,
-                os.DESCRIPTION,
-                os.FEE,
-                os.CAPACITY,
-                os.DURATION,
-                os.AGE_GROUP,
-                o.ORG_ID,
-                o.NAME,
-                o.OFFICIAL_EMAIL,
-                o.CONTACT,
-                o.OPERATING_HOUR,
-                l.DISTRICT,
-                l.AREA`,
+                ORG_SER_ID, SERVICE_NAME, DESCRIPTION, FEE, CAPACITY,
+                DURATION, AGE_GROUP, ORG_ID, ORGANISATION_NAME,
+                OFFICIAL_EMAIL, CONTACT, OPERATING_HOUR, DISTRICT, AREA,
+                OPEN_ENROLLMENTS AS ACTIVE_ENROLLMENTS, AVAILABLE_SLOTS
+             FROM VW_SERVICE_AVAILABILITY`,
             [],
             { outFormat: oracledb.OUT_FORMAT_OBJECT }
         );
@@ -155,7 +123,7 @@ app.get("/api/services", async (req, res) => {
         const services = result.rows.map((row) => {
             const capacity = row.CAPACITY == null ? null : Number(row.CAPACITY);
             const activeEnrollments = Number(row.ACTIVE_ENROLLMENTS || 0);
-            const available = capacity == null ? null : Math.max(capacity - activeEnrollments, 0);
+            const available = row.AVAILABLE_SLOTS == null ? null : Number(row.AVAILABLE_SLOTS);
             const serviceDistrict = normalizeLocation(row.DISTRICT);
             const serviceArea = normalizeLocation(row.AREA);
 

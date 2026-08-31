@@ -16,6 +16,7 @@ dist/
 
 *.log
 npm-debug.log*
+dbms_install_output*.txt
 
 Thumbs.db
 .DS_Store

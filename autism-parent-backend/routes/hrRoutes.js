@@ -15,7 +15,7 @@
 const { getConnection, oracledb } = require("../db");
 const {
     cleanText, isValidAuraEmail, isValidAuraPhone, isValidAuraNid, isValidAuraGender,
-    validDateText, sendWriteError, nextNumericId, normalizeMedicalAssessment
+    validDateText, sendWriteError, nextSequenceValue, normalizeMedicalAssessment
 } = require("../utils/common");
 const {
     getHrContext, hrLevel, isHighHr, canOperateHr, canWriteReferrals, denyHr,
@@ -30,6 +30,7 @@ app.get("/api/hr/:employeeId/dashboard", async (req, res) => {
     }
 
     let connection;
+    let workloadCursor;
 
     try {
         connection = await getConnection();
@@ -157,16 +158,73 @@ app.get("/api/hr/:employeeId/dashboard", async (req, res) => {
             { outFormat: oracledb.OUT_FORMAT_OBJECT }
         );
 
+        const capacityAlertsResult = await connection.execute(
+            `SELECT * FROM (
+                SELECT ORG_SER_ID, SERVICE_NAME, CAPACITY, OPEN_ENROLLMENTS, AVAILABLE_SLOTS
+                  FROM VW_SERVICE_CAPACITY_ALERT
+                 WHERE ORG_ID = :orgId
+                 ORDER BY AVAILABLE_SLOTS, SERVICE_NAME
+             ) WHERE ROWNUM <= 6`,
+            { orgId },
+            { outFormat: oracledb.OUT_FORMAT_OBJECT }
+        );
+
+        const paymentSummaryResult = await connection.execute(
+            `SELECT * FROM (
+                SELECT TO_CHAR(PAYMENT_MONTH, 'YYYY-MM') AS PAYMENT_MONTH,
+                       TRANSACTION_COUNT, PAID_AMOUNT, REFUNDED_AMOUNT, AVERAGE_PAID_AMOUNT
+                  FROM VW_MONTHLY_PAYMENT_SUMMARY
+                 WHERE ORG_ID = :orgId
+                 ORDER BY PAYMENT_MONTH DESC
+             ) WHERE ROWNUM <= 6`,
+            { orgId },
+            { outFormat: oracledb.OUT_FORMAT_OBJECT }
+        );
+
+        const attendanceReportResult = await connection.execute(
+            `SELECT * FROM (
+                SELECT ORG_SER_ID, SERVICE_NAME, ENROLLED_RECORDS,
+                       TOTAL_SESSIONS, PRESENT_COUNT, LATE_COUNT,
+                       ABSENT_COUNT, EXCUSED_COUNT, ATTENDANCE_RATE
+                  FROM VW_SERVICE_ATTENDANCE_REPORT
+                 WHERE ORG_ID = :orgId
+                 ORDER BY ATTENDANCE_RATE ASC, SERVICE_NAME
+             ) WHERE ROWNUM <= 10`,
+            { orgId },
+            { outFormat: oracledb.OUT_FORMAT_OBJECT }
+        );
+
+        const workloadResult = await connection.execute(
+            `BEGIN
+                 PR_GET_PROVIDER_WORKLOAD(:orgId, :minimumAssignments, :records);
+             END;`,
+            {
+                orgId,
+                minimumAssignments: 0,
+                records: { dir: oracledb.BIND_OUT, type: oracledb.CURSOR }
+            },
+            { outFormat: oracledb.OUT_FORMAT_OBJECT }
+        );
+        workloadCursor = workloadResult.outBinds.records;
+        const providerWorkload = await workloadCursor.getRows(100);
+        await workloadCursor.close();
+        workloadCursor = null;
+
         res.json({
             profile,
             stats: statsResult.rows[0],
             recentStaff: recentStaffResult.rows,
-            referrals: referralsResult.rows
+            referrals: referralsResult.rows,
+            capacityAlerts: capacityAlertsResult.rows,
+            paymentSummary: paymentSummaryResult.rows,
+            attendanceReport: attendanceReportResult.rows,
+            providerWorkload
         });
     } catch (err) {
         console.error(err);
         res.status(500).json({ error: "Failed to load HR dashboard." });
     } finally {
+        if (workloadCursor) await workloadCursor.close().catch(() => {});
         if (connection) await connection.close();
     }
 });
@@ -394,16 +452,16 @@ app.get("/api/hr/:hrId/parents/:parentId", async (req, res) => {
         );
 
         const paymentsResult = await connection.execute(
-            `SELECT py.PAYMENT_ID, py.RECORD_ID, pmt.AMOUNT,
-                    TO_CHAR(pmt.PAYMENT_DATE, 'YYYY-MM-DD') AS PAYMENT_DATE,
-                    pmt.METHOD, pmt.STATUS, os.SERVICE_NAME, o.ORG_ID, o.NAME AS ORGANISATION_NAME
-               FROM PAYS py
-               JOIN PAYMENT pmt ON pmt.PAYMENT_ID = py.PAYMENT_ID
-               LEFT JOIN ORGANISATION_SERVICE os ON os.ORG_SER_ID = pmt.ORG_SER_ID
-               LEFT JOIN ORGANISATION o ON o.ORG_ID = os.ORG_ID
-              WHERE py.PARENT_ID = :parentId
-              ORDER BY pmt.PAYMENT_DATE DESC, py.PAYMENT_ID DESC`,
-            { parentId },
+            `SELECT v.PAYMENT_ID, v.RECORD_ID, v.AMOUNT,
+                    TO_CHAR(v.PAYMENT_DATE, 'YYYY-MM-DD') AS PAYMENT_DATE,
+                    v.METHOD, v.STATUS, v.SERVICE_NAME, v.ORG_ID,
+                    o.NAME AS ORGANISATION_NAME
+               FROM VW_PAYMENT_DETAILS v
+               JOIN ORGANISATION o ON o.ORG_ID = v.ORG_ID
+              WHERE v.PARENT_ID = :parentId
+                AND v.ORG_ID = :orgId
+              ORDER BY v.PAYMENT_DATE DESC NULLS LAST, v.PAYMENT_ID DESC`,
+            { parentId, orgId: ctx.ORG_ID },
             { outFormat: oracledb.OUT_FORMAT_OBJECT }
         );
 
@@ -556,16 +614,21 @@ app.post("/api/hr/:hrId/parents/:parentId/payments", async (req, res) => {
         }
 
         const existingCharge = await connection.execute(
-            `SELECT COUNT(*) AS C FROM PAYS WHERE RECORD_ID = :recordId`,
+            `SELECT COUNT(*) AS C
+               FROM PAYS py
+               JOIN PAYMENT p ON p.PAYMENT_ID = py.PAYMENT_ID
+              WHERE py.RECORD_ID = :recordId
+                AND UPPER(NVL(p.STATUS, 'PENDING')) IN
+                    ('PENDING', 'VERIFICATION PENDING', 'PAID', 'REFUND REQUESTED')`,
             { recordId },
             { outFormat: oracledb.OUT_FORMAT_OBJECT }
         );
         if (Number(existingCharge.rows[0].C || 0) > 0) {
-            return res.status(409).json({ error: "This service record already has a payment charge. Edit the existing payment instead." });
+            return res.status(409).json({ error: "This service record already has a current payment charge. Review that charge instead." });
         }
 
         const orgServiceId = Number(recordResult.rows[0].ORG_SER_ID);
-        const paymentId = await nextNumericId(connection, "PAYMENT", "PAYMENT_ID");
+        const paymentId = await nextSequenceValue(connection, "SEQ_PAYMENT_ID");
 
         await connection.execute(
             `INSERT INTO PAYMENT (PAYMENT_ID, ORG_SER_ID, AMOUNT, PAYMENT_DATE, METHOD, STATUS)
@@ -607,31 +670,15 @@ app.put("/api/hr/:hrId/payments/:paymentId/refund", async (req, res) => {
         if (!ctx) return res.status(404).json({ error: "HR employee not found." });
         if (!canOperateHr(ctx)) return denyHr(res, "Low-permission HR administrators cannot decide refund requests.");
 
-        const paymentResult = await connection.execute(
-            `SELECT p.PAYMENT_ID, p.STATUS
-               FROM PAYMENT p
-               JOIN ORGANISATION_SERVICE os ON os.ORG_SER_ID = p.ORG_SER_ID
-              WHERE p.PAYMENT_ID = :paymentId
-                AND os.ORG_ID = :orgId`,
-            { paymentId, orgId: ctx.ORG_ID },
-            { outFormat: oracledb.OUT_FORMAT_OBJECT }
-        );
-        if (!paymentResult.rows.length) {
-            return res.status(404).json({ error: "Payment record not found in your organisation." });
-        }
-        if (String(paymentResult.rows[0].STATUS || "").toUpperCase() !== "REFUND REQUESTED") {
-            return res.status(409).json({ error: "This payment no longer has a pending refund request." });
-        }
-
-        const nextStatus = decision === 'APPROVE' ? 'Refunded' : 'Paid';
         await connection.execute(
-            `UPDATE PAYMENT
-                SET STATUS = :nextStatus
-              WHERE PAYMENT_ID = :paymentId`,
-            { nextStatus, paymentId }
+            `BEGIN
+                 PR_RESOLVE_REFUND(:paymentId, :orgId, :decision);
+             END;`,
+            { paymentId, orgId: ctx.ORG_ID, decision }
         );
 
         await connection.commit();
+        const nextStatus = decision === 'APPROVE' ? 'Refunded' : 'Paid';
         res.json({
             message: decision === 'APPROVE'
                 ? "Refund confirmed successfully. The payment is now recorded as Refunded."
@@ -657,17 +704,13 @@ app.put("/api/hr/:hrId/payments/:paymentId", async (req, res) => {
 
     const paymentStatuses = {
         PENDING: "Pending",
-        "VERIFICATION PENDING": "Verification Pending",
-        PAID: "Paid",
-        "REFUND REQUESTED": "Refund Requested",
-        REFUNDED: "Refunded",
-        CANCELLED: "Cancelled"
+        PAID: "Paid"
     };
 
     if (![hrId, paymentId].every(Number.isFinite)) return res.status(400).json({ error: "Invalid HR or payment id." });
     if (!Number.isFinite(amount) || amount <= 0) return res.status(400).json({ error: "Payment amount must be greater than 0." });
     if (!paymentStatuses[statusText.toUpperCase()]) {
-        return res.status(400).json({ error: "Payment status must be Pending, Verification Pending, Paid, Refund Requested, Refunded or Cancelled." });
+        return res.status(400).json({ error: "Use this endpoint only to edit a Pending charge or verify a submitted payment as Paid. Refunds use the dedicated refund action." });
     }
     const normalizedStatus = paymentStatuses[statusText.toUpperCase()];
     if (normalizedStatus === "Paid" && !method) {
@@ -683,7 +726,7 @@ app.put("/api/hr/:hrId/payments/:paymentId", async (req, res) => {
         if (!canOperateHr(ctx)) return denyHr(res, "Low-permission HR administrators cannot edit payment records.");
 
         const owned = await connection.execute(
-            `SELECT p.PAYMENT_ID, p.STATUS
+            `SELECT p.PAYMENT_ID, p.STATUS, p.AMOUNT
                FROM PAYMENT p
                JOIN ORGANISATION_SERVICE os ON os.ORG_SER_ID = p.ORG_SER_ID
               WHERE p.PAYMENT_ID = :paymentId
@@ -694,39 +737,39 @@ app.put("/api/hr/:hrId/payments/:paymentId", async (req, res) => {
         if (!owned.rows.length) return res.status(404).json({ error: "Payment record not found in your organisation." });
         const previousStatus = String(owned.rows[0].STATUS || "Pending").toUpperCase();
 
-        await connection.execute(
-            `UPDATE PAYMENT
-                SET AMOUNT = :amount,
-                    PAYMENT_DATE = CASE
-                        WHEN :status = 'Paid' AND :paymentDate IS NULL THEN NVL(PAYMENT_DATE, SYSDATE)
-                        WHEN :paymentDate IS NULL THEN PAYMENT_DATE
-                        ELSE TO_DATE(:paymentDate, 'YYYY-MM-DD')
-                    END,
-                    METHOD = CASE WHEN :method IS NULL THEN METHOD ELSE :method END,
-                    STATUS = :status
-              WHERE PAYMENT_ID = :paymentId`,
-            { amount, paymentDate, method, status: normalizedStatus, paymentId }
-        );
-        if (normalizedStatus === "Paid") {
+        if (previousStatus === "PENDING" && normalizedStatus === "Pending") {
             await connection.execute(
-                `UPDATE CHILD_SERVICE_RECORD csr
-                    SET STATUS = 'Active'
-                  WHERE EXISTS (
-                        SELECT 1
-                          FROM PAYS py
-                          JOIN SERVICE_ASSIGNMENT sa ON sa.RECORD_ID = py.RECORD_ID
-                         WHERE py.PAYMENT_ID = :paymentId
-                           AND py.RECORD_ID = csr.RECORD_ID
-                           AND UPPER(NVL(sa.STATUS, 'Pending')) = 'ACTIVE'
-                  )`,
-                { paymentId }
+                `UPDATE PAYMENT
+                    SET AMOUNT = :amount
+                  WHERE PAYMENT_ID = :paymentId`,
+                { amount, paymentId }
             );
+        } else if (previousStatus === "VERIFICATION PENDING" && normalizedStatus === "Paid") {
+            const storedAmount = Number(owned.rows[0].AMOUNT);
+            await connection.execute(
+                `BEGIN
+                     PR_CONFIRM_PAYMENT(:paymentId, :orgId, :amount, :method, :paymentDate);
+                 END;`,
+                {
+                    paymentId,
+                    orgId: ctx.ORG_ID,
+                    amount: storedAmount,
+                    method,
+                    paymentDate
+                }
+            );
+        } else {
+            return res.status(409).json({
+                error: previousStatus === "VERIFICATION PENDING"
+                    ? "A submitted payment can only be confirmed as Paid."
+                    : "This payment is closed or requires the dedicated refund workflow."
+            });
         }
         await connection.commit();
         res.json({
-            message: normalizedStatus === "Paid" && previousStatus === "VERIFICATION PENDING"
+            message: normalizedStatus === "Paid"
                 ? "Payment verified successfully. The enrolled service is now active."
-                : "Payment updated successfully."
+                : "Pending charge amount updated successfully."
         });
     } catch (err) {
         if (connection) await connection.rollback();
@@ -971,11 +1014,7 @@ app.post("/api/hr/:hrId/employees", async (req, res) => {
         if (!canOperateHr(ctx)) return denyHr(res, "Low-permission HR administrators cannot create employees.");
         if (role === "HR_ADMIN" && !isHighHr(ctx)) return denyHr(res, "Only a High-permission HR administrator can create another HR administrator.");
 
-        const nextIdResult = await connection.execute(
-            `SELECT NVL(MAX(USER_ID), 1000) + 1 AS NEXT_ID FROM APP_USER`,
-            [], { outFormat: oracledb.OUT_FORMAT_OBJECT }
-        );
-        const employeeId = nextIdResult.rows[0].NEXT_ID;
+        const employeeId = await nextSequenceValue(connection, "SEQ_APP_USER_ID");
         const normalizedStatus = status.toUpperCase() === "ACTIVE" ? "Active" : "Inactive";
 
         await connection.execute(
@@ -1281,8 +1320,7 @@ app.post("/api/hr/:hrId/services", async (req, res) => {
         const ctx = await getHrContext(connection, hrId);
         if (!ctx) return res.status(404).json({ error: "HR employee not found." });
         if (!isHighHr(ctx)) return denyHr(res, "Only a High-permission HR administrator can create organisation services.");
-        const next = await connection.execute(`SELECT NVL(MAX(ORG_SER_ID), 1000)+1 AS NEXT_ID FROM ORGANISATION_SERVICE`, [], { outFormat: oracledb.OUT_FORMAT_OBJECT });
-        const serviceId = next.rows[0].NEXT_ID;
+        const serviceId = await nextSequenceValue(connection, "SEQ_ORG_SERVICE_ID");
         await connection.execute(
             `INSERT INTO ORGANISATION_SERVICE
                 (ORG_SER_ID, ORG_ID, FEE, CAPACITY, DURATION, AGE_GROUP, SERVICE_NAME, DESCRIPTION)
@@ -1508,8 +1546,7 @@ app.post("/api/hr/:hrId/assignments", async (req, res) => {
         );
         if (Number(duplicate.rows[0].C || 0) > 0) return res.status(409).json({ error: "This service request already has a pending or active provider assignment." });
 
-        const next = await connection.execute(`SELECT NVL(MAX(ASSIGNMENT_ID),1000)+1 AS NEXT_ID FROM SERVICE_ASSIGNMENT`, [], { outFormat: oracledb.OUT_FORMAT_OBJECT });
-        const assignmentId = next.rows[0].NEXT_ID;
+        const assignmentId = await nextSequenceValue(connection, "SEQ_ASSIGNMENT_ID");
         await connection.execute(
             `INSERT INTO SERVICE_ASSIGNMENT (ASSIGNMENT_ID, PROVIDER_ID, RECORD_ID, ASSIGNMENT_DATE, STATUS)
              VALUES (:assignmentId, :providerId, :recordId, TO_DATE(:assignmentDate,'YYYY-MM-DD'), 'Pending')`,
@@ -1656,8 +1693,7 @@ app.post("/api/hr/:hrId/referrals", async (req, res) => {
         );
         if (!childCheck.rows[0].C) return res.status(400).json({ error: "The child is not connected to your organisation." });
         if (input.toOrgId === ctx.ORG_ID) return res.status(400).json({ error: "Referral destination must be another organisation." });
-        const next = await connection.execute(`SELECT NVL(MAX(REFERRAL_ID),1000)+1 AS NEXT_ID FROM REFERRAL`, [], { outFormat: oracledb.OUT_FORMAT_OBJECT });
-        const referralId = next.rows[0].NEXT_ID;
+        const referralId = await nextSequenceValue(connection, "SEQ_REFERRAL_ID");
         await connection.execute(
             `INSERT INTO REFERRAL (REFERRAL_ID, CHILD_ID, FROM_ORG_ID, TO_ORG_ID, HR_ID, REFERRAL_DATE, REASON, STATUS)
              VALUES (:referralId,:childId,:fromOrgId,:toOrgId,:hrId,TO_DATE(:referralDate,'YYYY-MM-DD'),:reason,:status)`,
@@ -1772,8 +1808,7 @@ app.post("/api/hr/:hrId/schedules", async (req, res) => {
         if (!ctx) return res.status(404).json({ error: "HR employee not found." });
         if (!canOperateHr(ctx)) return denyHr(res, "Low-permission HR administrators have read-only schedule access.");
         if (!(await validateScheduleLinks(connection, ctx.ORG_ID, input.providerId, input.serviceId))) return res.status(400).json({ error: "Provider and service must belong to your organisation." });
-        const next = await connection.execute(`SELECT NVL(MAX(SCH_ID),1000)+1 AS NEXT_ID FROM SCHEDULE`, [], { outFormat: oracledb.OUT_FORMAT_OBJECT });
-        const scheduleId = next.rows[0].NEXT_ID;
+        const scheduleId = await nextSequenceValue(connection, "SEQ_SCHEDULE_ID");
         await connection.execute(
             `INSERT INTO SCHEDULE (SCH_ID, PROVIDER_ID, ORG_SER_ID, START_TIME, END_TIME, AVAILABLE_DAY, STATUS)
              VALUES (:scheduleId,:providerId,:serviceId,:startTime,:endTime,:availableDay,:status)`,
@@ -1906,14 +1941,7 @@ app.post("/api/hr/:hrId/organisation/facilities", async (req, res) => {
         if (!ctx) return res.status(404).json({ error: "HR employee not found." });
         if (!isHighHr(ctx)) return denyHr(res, "Only a High-permission HR administrator can manage organisation facilities.");
 
-        const nextResult = await connection.execute(
-            `SELECT NVL(MAX(FACILITY_ID), 0) + 1 AS NEXT_ID
-               FROM ORGANISATION_FACILITY
-              WHERE ORG_ID = :orgId`,
-            { orgId: ctx.ORG_ID },
-            { outFormat: oracledb.OUT_FORMAT_OBJECT }
-        );
-        const facilityId = Number(nextResult.rows[0].NEXT_ID);
+        const facilityId = await nextSequenceValue(connection, "SEQ_FACILITY_ID");
         await connection.execute(
             `INSERT INTO ORGANISATION_FACILITY (ORG_ID, FACILITY_ID, NAME, DESCRIPTION)
              VALUES (:orgId, :facilityId, :name, :description)`,

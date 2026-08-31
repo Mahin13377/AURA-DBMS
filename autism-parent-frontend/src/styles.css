@@ -1718,7 +1718,7 @@ body,
 
 /* Functional Service Provider > Attendance */
 .provider-attendance-page { gap: 20px; }
-.attendance-summary-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 13px; }
+.attendance-summary-grid { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 13px; }
 .attendance-summary-card { display: flex; align-items: center; gap: 13px; padding: 16px 17px; background: #fff; border: 1px solid var(--border); border-radius: 15px; box-shadow: 0 4px 14px rgba(47,31,37,.025); }
 .attendance-summary-icon { width: 41px; height: 41px; display: grid; place-items: center; flex: none; border-radius: 12px; background: var(--primary-soft); color: var(--primary); }
 .attendance-summary-card span { display: block; color: var(--muted); font-size: 10.5px; font-weight: 700; }
@@ -1733,7 +1733,7 @@ body,
 .attendance-field select, .attendance-field input[type="date"] { width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid var(--border); border-radius: 11px; outline: 0; background: #FCFBF9; color: var(--text); font: inherit; font-size: 11.5px; }
 .attendance-field select:focus, .attendance-field input[type="date"]:focus { border-color: #AAB79B; box-shadow: 0 0 0 3px rgba(75,93,58,.08); }
 .attendance-field select:disabled, .attendance-field input:disabled { opacity: .7; cursor: not-allowed; }
-.attendance-status-options { min-height: 44px; display: grid; grid-template-columns: repeat(3,1fr); gap: 7px; }
+.attendance-status-options { min-height: 44px; display: grid; grid-template-columns: repeat(4,1fr); gap: 7px; }
 .attendance-status-option { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 8px; border: 1px solid var(--border); border-radius: 10px; background: #FCFBF9; color: #615B53; font-size: 10.5px; font-weight: 800; cursor: pointer; }
 .attendance-status-option input { position: absolute; opacity: 0; pointer-events: none; }
 .attendance-status-option.selected { border-color: #AEBB9F; background: var(--primary-soft); color: var(--primary); box-shadow: 0 0 0 2px rgba(75,93,58,.055); }

@@ -191,6 +191,8 @@ For a new database, run the scripts in this order with **Run Script (F5)**:
 
     table_final.sql
     insert.sql
+    install_dbms_features.sql
+    check_dbms_features.sql
 
 `table_final.sql` loads `adt.sql` before creating `CHILD_PROFILE`, so the
 `MEDICAL_INFO_TYPE` object exists when the table is created.
@@ -204,6 +206,23 @@ recreating all tables:
 The migration copies the existing medical values into the ADT and verifies the
 result. Do not run `insert.sql` again on a database that already contains the
 sample records.
+
+For the existing MAHIN_AURA database, where the ADT, tables and sample data are
+already installed, run only:
+
+    install_dbms_features.sql
+    check_dbms_features.sql
+    subquery.sql
+
+The installer loads the independent sequence, constraint, index, function,
+view, group-function, PL/SQL, cursor, exception-handling and trigger modules.
+See `DBMS_FEATURES_PLACEMENT.txt` for their live API/UI connections.
+See `FINAL_WORKFLOW_AND_FIXES.txt` for the corrected payment, refund,
+cancellation, attendance, progress, medical and HR-report workflow.
+
+Before packaging, run `npm run workflow:test` inside the backend folder. This
+static integration check verifies the procedure/view/UI connections and the
+protected-file hashes without requiring a live browser session.
 
 ------------------------------------------------------------------------
 

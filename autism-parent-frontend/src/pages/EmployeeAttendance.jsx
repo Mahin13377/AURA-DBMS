@@ -47,6 +47,7 @@ export default function EmployeeAttendance() {
   const requestedRecordId = searchParams.get('recordId')
   const [assignedRecords, setAssignedRecords] = useState([])
   const [attendance, setAttendance] = useState([])
+  const [recordSummaries, setRecordSummaries] = useState([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -65,6 +66,7 @@ export default function EmployeeAttendance() {
       const records = result.assignedRecords || []
       setAssignedRecords(records)
       setAttendance(result.attendance || [])
+      setRecordSummaries(result.recordSummaries || [])
       setForm((current) => {
         const requested = records.find((record) => String(record.RECORD_ID) === String(requestedRecordId))
         const currentStillActive = records.find((record) => String(record.RECORD_ID) === String(current.recordId))
@@ -87,6 +89,9 @@ export default function EmployeeAttendance() {
   }, [session.employeeId, requestedRecordId])
 
   const selectedRecord = assignedRecords.find((record) => String(record.RECORD_ID) === String(form.recordId))
+  const selectedRecordSummary = recordSummaries.find(
+    (summary) => String(summary.RECORD_ID) === String(form.recordId)
+  )
 
   // Overview statistics are child-level across all of the selected child's
   // services. The attendance form remains tied to one service record.
@@ -104,6 +109,7 @@ export default function EmployeeAttendance() {
       present: count('PRESENT'),
       absent: count('ABSENT'),
       late: count('LATE'),
+      excused: count('EXCUSED'),
     }
   }, [selectedAttendance])
 
@@ -207,6 +213,10 @@ export default function EmployeeAttendance() {
           <div className="attendance-summary-icon"><Clock3 size={19} /></div>
           <div><span>Late</span><strong>{loading ? '—' : totals.late}</strong></div>
         </div>
+        <div className="attendance-summary-card">
+          <div className="attendance-summary-icon"><CalendarDays size={19} /></div>
+          <div><span>Excused</span><strong>{loading ? '—' : totals.excused}</strong></div>
+        </div>
       </section>
       <div className="progress-summary-context attendance-summary-context">
         <UserRound size={16} />
@@ -258,7 +268,7 @@ export default function EmployeeAttendance() {
             <div className="attendance-field">
               <span>Attendance status</span>
               <div className="attendance-status-options">
-                {['Present', 'Absent', 'Late'].map((status) => (
+                {['Present', 'Absent', 'Late', 'Excused'].map((status) => (
                   <label key={status} className={`attendance-status-option ${form.status === status ? 'selected' : ''}`}>
                     <input
                       type="radio"
@@ -278,6 +288,7 @@ export default function EmployeeAttendance() {
               <div><UserRound size={16} /><span>Child</span><strong>{selectedRecord?.CHILD_NAME || '—'}</strong></div>
               <div><Stethoscope size={16} /><span>Service</span><strong>{selectedRecord?.SERVICE_NAME || '—'}</strong></div>
               <div><CalendarDays size={16} /><span>Record ID</span><strong>{selectedRecord?.RECORD_ID || '—'}</strong></div>
+              <div><CheckCircle2 size={16} /><span>Service attendance</span><strong>{Number(selectedRecordSummary?.ATTENDANCE_RATE || 0).toFixed(1)}%</strong></div>
             </div>
 
             <div className="attendance-form-actions">
@@ -316,6 +327,7 @@ export default function EmployeeAttendance() {
             <option value="PRESENT">Present</option>
             <option value="ABSENT">Absent</option>
             <option value="LATE">Late</option>
+            <option value="EXCUSED">Excused</option>
           </select>
         </div>
 

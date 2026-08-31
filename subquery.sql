@@ -1,0 +1,57 @@
+SET LINESIZE 220
+SET PAGESIZE 100
+SET DEFINE OFF
+
+ ////Service capacity and Occupied slots
+
+
+SELECT os.ORG_SER_ID,
+       os.SERVICE_NAME,
+       os.CAPACITY,
+       (SELECT COUNT(*)
+          FROM CHILD_SERVICE_RECORD csr
+         WHERE csr.ORG_SER_ID = os.ORG_SER_ID
+           AND UPPER(NVL(csr.STATUS, 'PENDING')) IN ('PENDING', 'ACTIVE')) AS OCCUPIED_SLOTS
+  FROM ORGANISATION_SERVICE os
+ ORDER BY os.ORG_SER_ID;
+
+/////// children with a live or completed service journey
+
+SELECT c.CHILD_ID, c.NAME
+  FROM CHILD_PROFILE c
+ WHERE EXISTS (
+       SELECT 1
+         FROM CHILD_SERVICE_RECORD csr
+        WHERE csr.CHILD_ID = c.CHILD_ID
+          AND UPPER(NVL(csr.STATUS, 'PENDING')) IN ('ACTIVE', 'COMPLETED')
+ )
+ ORDER BY c.CHILD_ID;
+
+///////  Correlated MAX subquery: latest provider assignment for every record
+
+SELECT sa.ASSIGNMENT_ID,
+       sa.RECORD_ID,
+       sa.PROVIDER_ID,
+       sa.STATUS
+  FROM SERVICE_ASSIGNMENT sa
+ WHERE sa.ASSIGNMENT_ID = (
+       SELECT MAX(latest_sa.ASSIGNMENT_ID)
+         FROM SERVICE_ASSIGNMENT latest_sa
+        WHERE latest_sa.RECORD_ID = sa.RECORD_ID
+ )
+ ORDER BY sa.RECORD_ID;
+
+////  NOT EXISTS subquery: organisation services with no open enrollment
+SELECT os.ORG_SER_ID,
+       os.SERVICE_NAME,
+       os.CAPACITY
+  FROM ORGANISATION_SERVICE os
+ WHERE NOT EXISTS (
+       SELECT 1
+         FROM CHILD_SERVICE_RECORD csr
+        WHERE csr.ORG_SER_ID = os.ORG_SER_ID
+          AND UPPER(NVL(csr.STATUS, 'PENDING')) IN ('PENDING', 'ACTIVE')
+ )
+ ORDER BY os.ORG_SER_ID;
+
+

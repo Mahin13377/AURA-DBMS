@@ -19,7 +19,7 @@ function formatDate(dateValue) {
 
 
 const { getConnection, oracledb } = require("../db");
-const { cleanText, nextNumericId, sendWriteError, normalizeMedicalAssessment } = require("../utils/common");
+const { cleanText, sendWriteError, normalizeMedicalAssessment } = require("../utils/common");
 
 function registerRoutes(app) {
 app.get("/api/providers/:employeeId/dashboard", async (req, res) => {
@@ -202,98 +202,39 @@ app.put("/api/providers/:employeeId/assignments/:assignmentId/respond", async (r
     let connection;
     try {
         connection = await getConnection();
-        const assignmentResult = await connection.execute(
-            `SELECT sa.ASSIGNMENT_ID, sa.RECORD_ID, sa.STATUS,
-                    csr.ORG_SER_ID, c.PARENT_ID, os.FEE
-               FROM SERVICE_ASSIGNMENT sa
-               JOIN CHILD_SERVICE_RECORD csr ON csr.RECORD_ID = sa.RECORD_ID
-               JOIN CHILD_PROFILE c ON c.CHILD_ID = csr.CHILD_ID
-               JOIN ORGANISATION_SERVICE os ON os.ORG_SER_ID = csr.ORG_SER_ID
-               JOIN EMPLOYEE e ON e.EMPLOYEE_ID = sa.PROVIDER_ID
-              WHERE sa.ASSIGNMENT_ID = :assignmentId
-                AND sa.PROVIDER_ID = :employeeId
-                AND UPPER(NVL(e.STATUS, 'Active')) = 'ACTIVE'`,
-            { assignmentId, employeeId },
-            { outFormat: oracledb.OUT_FORMAT_OBJECT }
-        );
-        if (!assignmentResult.rows.length) return res.status(404).json({ error: "Assignment not found." });
-
-        const assignment = assignmentResult.rows[0];
-        if (String(assignment.STATUS || "Pending").toUpperCase() !== "PENDING") {
-            return res.status(409).json({ error: "This assignment has already been responded to." });
-        }
-
-        if (action === "DECLINE") {
-            await connection.execute(
-                `UPDATE SERVICE_ASSIGNMENT SET STATUS = 'Declined' WHERE ASSIGNMENT_ID = :assignmentId`,
-                { assignmentId }
-            );
-            await connection.commit();
-            return res.json({ message: "Assignment declined. HR has been notified to reassign the service.", status: "Declined" });
-        }
-
-        await connection.execute(
-            `UPDATE SERVICE_ASSIGNMENT SET STATUS = 'Active' WHERE ASSIGNMENT_ID = :assignmentId`,
-            { assignmentId }
-        );
-
-        const paidResult = await connection.execute(
-            `SELECT COUNT(*) AS PAID_COUNT
-               FROM PAYS py
-               JOIN PAYMENT p ON p.PAYMENT_ID = py.PAYMENT_ID
-              WHERE py.RECORD_ID = :recordId
-                AND UPPER(NVL(p.STATUS, 'Pending')) = 'PAID'`,
-            { recordId: assignment.RECORD_ID },
-            { outFormat: oracledb.OUT_FORMAT_OBJECT }
-        );
-        const hasPaidPayment = Number(paidResult.rows[0].PAID_COUNT || 0) > 0;
-        const fee = assignment.FEE == null ? 0 : Number(assignment.FEE);
-        let paymentCreated = false;
-
-        if (fee > 0 && !hasPaidPayment) {
-            const existingPayment = await connection.execute(
-                `SELECT COUNT(*) AS PAYMENT_COUNT
-                   FROM PAYS
-                  WHERE RECORD_ID = :recordId`,
-                { recordId: assignment.RECORD_ID },
-                { outFormat: oracledb.OUT_FORMAT_OBJECT }
-            );
-            if (Number(existingPayment.rows[0].PAYMENT_COUNT || 0) === 0) {
-                const paymentId = await nextNumericId(connection, "PAYMENT", "PAYMENT_ID");
-                await connection.execute(
-                    `INSERT INTO PAYMENT (PAYMENT_ID, ORG_SER_ID, AMOUNT, PAYMENT_DATE, METHOD, STATUS)
-                     VALUES (:paymentId, :serviceId, :amount, NULL, NULL, 'Pending')`,
-                    { paymentId, serviceId: assignment.ORG_SER_ID, amount: fee }
-                );
-                await connection.execute(
-                    `INSERT INTO PAYS (PAYMENT_ID, PARENT_ID, RECORD_ID)
-                     VALUES (:paymentId, :parentId, :recordId)`,
-                    { paymentId, parentId: assignment.PARENT_ID, recordId: assignment.RECORD_ID }
-                );
-                paymentCreated = true;
+        const result = await connection.execute(
+            `BEGIN
+                 PR_PROVIDER_RESPOND_ASSIGNMENT(
+                     :employeeId, :assignmentId, :action,
+                     :paymentCreated, :paymentRequired
+                 );
+             END;`,
+            {
+                employeeId,
+                assignmentId,
+                action,
+                paymentCreated: { dir: oracledb.BIND_OUT, type: oracledb.NUMBER },
+                paymentRequired: { dir: oracledb.BIND_OUT, type: oracledb.NUMBER }
             }
-        }
-
-        if (fee <= 0 || hasPaidPayment) {
-            await connection.execute(
-                `UPDATE CHILD_SERVICE_RECORD SET STATUS = 'Active' WHERE RECORD_ID = :recordId`,
-                { recordId: assignment.RECORD_ID }
-            );
-        } else {
-            await connection.execute(
-                `UPDATE CHILD_SERVICE_RECORD SET STATUS = 'Pending' WHERE RECORD_ID = :recordId`,
-                { recordId: assignment.RECORD_ID }
-            );
-        }
-
+        );
         await connection.commit();
+        if (action === "DECLINE") {
+            return res.json({
+                message: "Assignment declined. HR has been notified to reassign the service.",
+                status: "Declined",
+                paymentCreated: false,
+                paymentRequired: false
+            });
+        }
+        const paymentCreated = Number(result.outBinds.paymentCreated || 0) === 1;
+        const paymentRequired = Number(result.outBinds.paymentRequired || 0) === 1;
         res.json({
-            message: fee > 0 && !hasPaidPayment
+            message: paymentRequired
                 ? "Assignment accepted. The pending charge is visible to the parent and awaits employee confirmation after payment."
                 : "Assignment accepted. The service is now active.",
             status: "Active",
             paymentCreated,
-            paymentRequired: fee > 0 && !hasPaidPayment
+            paymentRequired
         });
     } catch (err) {
         if (connection) await connection.rollback();
@@ -492,9 +433,27 @@ app.get("/api/providers/:employeeId/attendance", async (req, res) => {
             { outFormat: oracledb.OUT_FORMAT_OBJECT }
         );
 
+        const summaryResult = await connection.execute(
+            `SELECT s.RECORD_ID, s.CHILD_ID, s.ORG_SER_ID,
+                    s.SESSION_COUNT, s.PRESENT_COUNT, s.ABSENT_COUNT,
+                    s.LATE_COUNT, s.EXCUSED_COUNT, s.ATTENDANCE_RATE,
+                    TO_CHAR(s.LAST_SESSION, 'YYYY-MM-DD') AS LAST_SESSION
+               FROM VW_ATTENDANCE_SUMMARY s
+              WHERE EXISTS (
+                    SELECT 1
+                      FROM SERVICE_ASSIGNMENT sa
+                     WHERE sa.RECORD_ID = s.RECORD_ID
+                       AND sa.PROVIDER_ID = :employeeId
+              )
+              ORDER BY s.RECORD_ID`,
+            { employeeId },
+            { outFormat: oracledb.OUT_FORMAT_OBJECT }
+        );
+
         res.json({
             assignedRecords: assignedRecordsResult.rows,
-            attendance: attendanceResult.rows
+            attendance: attendanceResult.rows,
+            recordSummaries: summaryResult.rows
         });
     } catch (err) {
         console.error(err);
@@ -511,7 +470,8 @@ function normalizeAttendanceInput(body) {
     const allowedStatuses = {
         PRESENT: "Present",
         ABSENT: "Absent",
-        LATE: "Late"
+        LATE: "Late",
+        EXCUSED: "Excused"
     };
 
     if (!Number.isFinite(recordId)) {
@@ -533,7 +493,7 @@ function normalizeAttendanceInput(body) {
     }
 
     if (!allowedStatuses[rawStatus]) {
-        return { error: "Attendance status must be Present, Absent or Late." };
+        return { error: "Attendance status must be Present, Absent, Late or Excused." };
     }
 
     return {
@@ -608,19 +568,6 @@ async function providerCanUpdateProgressRecord(connection, employeeId, recordId)
     return result.rows[0] || null;
 }
 
-async function syncLastSessionFromAttendance(connection, recordId) {
-    await connection.execute(
-        `UPDATE CHILD_SERVICE_RECORD csr
-            SET LAST_SESSION = (
-                SELECT MAX(a.SESSION_DATE)
-                  FROM ATTENDANCE a
-                 WHERE a.RECORD_ID = csr.RECORD_ID
-            )
-          WHERE csr.RECORD_ID = :recordId`,
-        { recordId }
-    );
-}
-
 app.post("/api/providers/:employeeId/attendance", async (req, res) => {
     const employeeId = Number(req.params.employeeId);
     if (!Number.isFinite(employeeId)) {
@@ -665,8 +612,6 @@ app.post("/api/providers/:employeeId/attendance", async (req, res) => {
                 status: input.status
             }
         );
-        await syncLastSessionFromAttendance(connection, input.recordId);
-
         await connection.commit();
 
         res.status(201).json({
@@ -720,8 +665,6 @@ app.put("/api/providers/:employeeId/attendance", async (req, res) => {
         if (!result.rowsAffected) {
             return res.status(404).json({ error: "Attendance record not found." });
         }
-        await syncLastSessionFromAttendance(connection, input.recordId);
-
         await connection.commit();
 
         res.json({
@@ -800,13 +743,9 @@ app.get("/api/providers/:employeeId/progress", async (req, res) => {
                      )
                     THEN 1 ELSE 0
                 END AS CAN_EDIT,
-                (SELECT COUNT(*)
-                   FROM ATTENDANCE a
-                  WHERE a.RECORD_ID = csr.RECORD_ID) AS SESSION_COUNT,
-                (SELECT COUNT(*)
-                   FROM ATTENDANCE a
-                  WHERE a.RECORD_ID = csr.RECORD_ID
-                    AND UPPER(a.STATUS) = 'PRESENT') AS PRESENT_COUNT
+                NVL(att.SESSION_COUNT, 0) AS SESSION_COUNT,
+                NVL(att.PRESENT_COUNT, 0) AS PRESENT_COUNT,
+                NVL(att.ATTENDANCE_RATE, 0) AS ATTENDANCE_RATE
              FROM SERVICE_ASSIGNMENT sa
              JOIN CHILD_SERVICE_RECORD csr
                ON csr.RECORD_ID = sa.RECORD_ID
@@ -818,6 +757,8 @@ app.get("/api/providers/:employeeId/progress", async (req, res) => {
                ON o.ORG_ID = os.ORG_ID
              JOIN EMPLOYEE e
                ON e.EMPLOYEE_ID = sa.PROVIDER_ID
+             LEFT JOIN VW_ATTENDANCE_SUMMARY att
+               ON att.RECORD_ID = csr.RECORD_ID
              WHERE sa.PROVIDER_ID = :employeeId
                AND sa.ASSIGNMENT_ID = (
                    SELECT MAX(provider_sa.ASSIGNMENT_ID)
