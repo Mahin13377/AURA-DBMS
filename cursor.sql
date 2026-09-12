@@ -1,7 +1,10 @@
 SET SERVEROUTPUT ON
 SET DEFINE OFF
 
-
+//////hr routes e 199 line e call hoise
+///////Kon provider-er koyta active/pending/completed assignment ache
+/////Total assignment koto
+///////Koyta active schedule ache
 
 CREATE OR REPLACE PROCEDURE PR_GET_PROVIDER_WORKLOAD (
     p_org_id          IN NUMBER,

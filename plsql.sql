@@ -1,6 +1,13 @@
 SET SERVEROUTPUT ON
 SET DEFINE OFF
 
+///hr rputes e  751 line e call hoise
+/* Payment amount valid kina check kore
+Payment method deya ache kina check kore
+Payment-ta oi organisation-er kina check kore
+Payment status Verification Pending kina check kore
+Original charge amount change kora hocche kina check kore
+Provider service accept koreche kina check kore*/
 
 CREATE OR REPLACE PROCEDURE PR_CONFIRM_PAYMENT (
     p_payment_id       IN NUMBER,
@@ -83,9 +90,27 @@ BEGIN
      );
 END PR_CONFIRM_PAYMENT;
 /
+/*Payment → Paid
+Payment date set kore
+Method save kore
+Related child service → Active
+*/
+////providerroutes e 206 line e call hoise
 
 
-
+/*
+assignment decline korle
+Assignment → Declined
+Assignment → Active
+Check kore payment already paid kina
+Service-er fee thakle payment required kore
+Payment na thakle automatically:
+PAYMENT table-e payment create kore
+PAYS table-e parent/payment/service relation create kore
+Child service → Pending
+Payment lagbe na hole:
+Child service → Active
+*/
 CREATE OR REPLACE PROCEDURE PR_PROVIDER_RESPOND_ASSIGNMENT (
     p_provider_id      IN NUMBER,
     p_assignment_id    IN NUMBER,
@@ -168,9 +193,14 @@ EXCEPTION
     WHEN NO_DATA_FOUND THEN
         RAISE_APPLICATION_ERROR(-20006, 'Assignment was not found for this active provider.');
 END PR_PROVIDER_RESPOND_ASSIGNMENT;
+/*Provider Accept → Payment nai → System automatically payment request banai → Parent payment korbe→  HR confirm korle service Active hobe
+*/
 /
+/*
+Service cancel → Assignment cancel → Payment cancel/Refund request
+*/
 
-
+////parentroutes e 933 number line 
 
 CREATE OR REPLACE PROCEDURE PR_CANCEL_SERVICE (
     p_parent_id        IN NUMBER,

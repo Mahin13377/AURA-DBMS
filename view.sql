@@ -1,8 +1,13 @@
 SET SERVEROUTPUT ON
 SET DEFINE OFF
 
+////parentsroutes e 440 number line
+/*Parent-er jonno child's service journey dekhanor jonno.
 
+Eta ek jaygay niye ashe:
 
+Child information+Organisation + service+Fee/duration+Service status/progress+Assigned provider+
+Provider specialization +Provider schedule +Attendance session count +Present count + Attendance rate*/
 CREATE OR REPLACE VIEW VW_ENROLLMENT_JOURNEY AS
 SELECT
     c.PARENT_ID,
@@ -69,8 +74,9 @@ LEFT JOIN SCHEDULE sch
  AND sch.PROVIDER_ID = latest_sch.PROVIDER_ID
  AND sch.ORG_SER_ID = latest_sch.ORG_SER_ID;
 
-
-
+//////employee routes e 95 number line e call hoise
+/*Organisation + Location + Service name + Description
+ + Fee + Capacity + Duration + Age group + Available slots + Open enrollments.*/
 CREATE OR REPLACE VIEW VW_SERVICE_AVAILABILITY AS
 SELECT
     os.ORG_SER_ID,
@@ -96,6 +102,9 @@ FROM ORGANISATION_SERVICE os
 JOIN ORGANISATION o ON o.ORG_ID = os.ORG_ID
 LEFT JOIN LOCATION l ON l.LOCATION_ID = o.LOC_ID;
 
+
+//////hrroutes e 459 number line e call hoise
+/*PAYMENT + PAYS + CHILD_SERVICE_RECORD + CHILD_PROFILE + ORGANISATION_SERVICE*/
 CREATE OR REPLACE VIEW VW_PAYMENT_DETAILS AS
 SELECT
     p.PAYMENT_ID,
@@ -116,6 +125,8 @@ JOIN CHILD_SERVICE_RECORD csr ON csr.RECORD_ID = py.RECORD_ID
 JOIN CHILD_PROFILE c ON c.CHILD_ID = csr.CHILD_ID
 JOIN ORGANISATION_SERVICE os ON os.ORG_SER_ID = p.ORG_SER_ID;
 
+/////providerroutes e 760 line e call hoise
+
 CREATE OR REPLACE VIEW VW_ATTENDANCE_SUMMARY AS
 SELECT
     csr.RECORD_ID,
@@ -131,6 +142,7 @@ SELECT
 FROM CHILD_SERVICE_RECORD csr
 LEFT JOIN ATTENDANCE a ON a.RECORD_ID = csr.RECORD_ID
 GROUP BY csr.RECORD_ID, csr.CHILD_ID, csr.ORG_SER_ID;
+
 
 CREATE OR REPLACE VIEW VW_PROVIDER_WORKLOAD AS
 SELECT

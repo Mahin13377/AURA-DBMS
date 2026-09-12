@@ -827,3 +827,185 @@ COMMIT;
 
 COMMIT;
 PROMPT AURA sample data insertion finished.
+
+
+
+SET SERVEROUTPUT ON
+SET DEFINE OFF
+
+
+DECLARE
+    TYPE t_str_list IS TABLE OF VARCHAR2(60);
+
+    v_districts t_str_list := t_str_list(
+        'Bagerhat','Bandarban','Barguna','Barishal','Bhola','Bogura','Brahmanbaria',
+        'Chandpur','Chapainawabganj','Chattogram','Chuadanga','Cox''s Bazar','Cumilla',
+        'Dhaka','Dinajpur','Faridpur','Feni','Gaibandha','Gazipur','Gopalganj','Habiganj',
+        'Jamalpur','Jashore','Jhalokati','Jhenaidah','Joypurhat','Khagrachhari','Khulna',
+        'Kishoreganj','Kurigram','Kushtia','Lakshmipur','Lalmonirhat','Madaripur','Magura',
+        'Manikganj','Meherpur','Moulvibazar','Munshiganj','Mymensingh','Naogaon','Narail',
+        'Narayanganj','Narsingdi','Natore','Netrokona','Nilphamari','Noakhali','Pabna',
+        'Panchagarh','Patuakhali','Pirojpur','Rajbari','Rajshahi','Rangamati','Rangpur',
+        'Satkhira','Shariatpur','Sherpur','Sirajganj','Sunamganj','Sylhet','Tangail','Thakurgaon'
+    );
+
+    v_org_suffix t_str_list := t_str_list('Autism Care Center', 'Child Development Foundation');
+
+    v_facility_names t_str_list := t_str_list(
+        'Therapy Room','Sensory Room','Assessment Room','Learning Lab','Play Therapy Area'
+    );
+    v_facility_desc t_str_list := t_str_list(
+        'Dedicated room for individual therapy sessions',
+        'Sensory stimulation and relaxation facility',
+        'Private room for child assessment and evaluation',
+        'Specialized learning environment for children',
+        'Safe indoor area for therapeutic play'
+    );
+
+    v_service_names t_str_list := t_str_list(
+        'Speech Therapy','Occupational Therapy','Behavioral Therapy','Early Intervention Program'
+    );
+    v_service_age t_str_list := t_str_list('2-6 years','3-10 years','4-12 years','1-5 years');
+
+    v_specializations t_str_list := t_str_list(
+        'Speech Therapist','Occupational Therapist','Behavioral Therapist','Special Educator'
+    );
+
+    v_loc_id      NUMBER;
+    v_org_id      NUMBER;
+    v_user_id     NUMBER;
+    v_high_hr_id  NUMBER;
+    v_org_name    VARCHAR2(150);
+    v_dup_count   NUMBER;
+    v_fac_pick    NUMBER;
+    v_svc_pick    NUMBER;
+    v_created     NUMBER := 0;
+BEGIN
+    FOR d IN 1 .. v_districts.COUNT LOOP
+        FOR k IN 1 .. 2 LOOP
+            v_org_name := v_districts(d) || ' ' || v_org_suffix(k);
+
+            SELECT COUNT(*) INTO v_dup_count FROM ORGANISATION WHERE NAME = v_org_name;
+            CONTINUE WHEN v_dup_count > 0;
+
+            -- LOCATION
+            v_loc_id := SEQ_LOCATION_ID.NEXTVAL;
+            INSERT INTO LOCATION (LOCATION_ID, DISTRICT, AREA)
+            VALUES (v_loc_id, v_districts(d), v_districts(d) || ' Sadar');
+
+            -- ORGANISATION
+            v_org_id := SEQ_ORG_ID.NEXTVAL;
+            INSERT INTO ORGANISATION (ORG_ID, LOC_ID, NAME, OFFICIAL_EMAIL, CONTACT, OPERATING_HOUR)
+            VALUES (
+                v_org_id, v_loc_id, v_org_name,
+                'info' || v_org_id || '@auratest.local',
+                '017' || LPAD(TO_CHAR(v_org_id), 8, '0'),
+                '9:00 AM - 5:00 PM'
+            );
+
+            -- FACILITIES (2 per org)
+            FOR f IN 1 .. 2 LOOP
+                v_fac_pick := MOD(d + k + f, 5) + 1;
+                INSERT INTO ORGANISATION_FACILITY (ORG_ID, FACILITY_ID, NAME, DESCRIPTION)
+                VALUES (v_org_id, SEQ_FACILITY_ID.NEXTVAL, v_facility_names(v_fac_pick), v_facility_desc(v_fac_pick));
+            END LOOP;
+
+            -- SERVICES (2 per org)
+            FOR s IN 1 .. 2 LOOP
+                v_svc_pick := MOD(d + k + s, 4) + 1;
+                INSERT INTO ORGANISATION_SERVICE
+                    (ORG_SER_ID, ORG_ID, FEE, CAPACITY, DURATION, AGE_GROUP, SERVICE_NAME, DESCRIPTION)
+                VALUES (
+                    SEQ_ORG_SERVICE_ID.NEXTVAL, v_org_id,
+                    500 + (v_svc_pick * 200),
+                    10 + (v_svc_pick * 2),
+                    45 + (v_svc_pick * 15),
+                    v_service_age(v_svc_pick),
+                    v_service_names(v_svc_pick),
+                    v_service_names(v_svc_pick) || ' sessions for children with developmental needs'
+                );
+            END LOOP;
+
+            -- HIGH-PERMISSION HR ADMIN ("admin")
+            v_user_id := SEQ_APP_USER_ID.NEXTVAL;
+            INSERT INTO APP_USER (USER_ID, NAME, EMAIL, PASSWORD, PHONE)
+            VALUES (v_user_id, v_districts(d) || ' Admin', 'admin' || v_user_id || '@auratest.local',
+                    'Test@12345', '018' || LPAD(TO_CHAR(v_user_id), 8, '0'));
+            INSERT INTO EMPLOYEE (EMPLOYEE_ID, ORG_ID, GENDER, STATUS, NID)
+            VALUES (v_user_id, v_org_id, CASE MOD(v_user_id, 2) WHEN 0 THEN 'Male' ELSE 'Female' END,
+                    'Active', '9' || LPAD(TO_CHAR(v_user_id), 9, '0'));
+            v_high_hr_id := v_user_id;
+            INSERT INTO HR_ADMIN (HR_ID, SUPERVISOR_ID, DEPARTMENT, REFERRAL_AUTHORITY, PERMISSION_LEVEL, STATUS)
+            VALUES (v_high_hr_id, NULL, 'Administration', 'Authorized', 'High', 'Active');
+
+            -- MEDIUM-PERMISSION HR
+            v_user_id := SEQ_APP_USER_ID.NEXTVAL;
+            INSERT INTO APP_USER (USER_ID, NAME, EMAIL, PASSWORD, PHONE)
+            VALUES (v_user_id, v_districts(d) || ' HR Officer', 'hr' || v_user_id || '@auratest.local',
+                    'Test@12345', '018' || LPAD(TO_CHAR(v_user_id), 8, '0'));
+            INSERT INTO EMPLOYEE (EMPLOYEE_ID, ORG_ID, GENDER, STATUS, NID)
+            VALUES (v_user_id, v_org_id, CASE MOD(v_user_id, 2) WHEN 0 THEN 'Male' ELSE 'Female' END,
+                    'Active', '9' || LPAD(TO_CHAR(v_user_id), 9, '0'));
+            INSERT INTO HR_ADMIN (HR_ID, SUPERVISOR_ID, DEPARTMENT, REFERRAL_AUTHORITY, PERMISSION_LEVEL, STATUS)
+            VALUES (v_user_id, v_high_hr_id, 'Operations',
+                    CASE MOD(d, 2) WHEN 0 THEN 'Authorized' ELSE 'Restricted' END, 'Medium', 'Active');
+
+            -- LOW-PERMISSION HR
+            v_user_id := SEQ_APP_USER_ID.NEXTVAL;
+            INSERT INTO APP_USER (USER_ID, NAME, EMAIL, PASSWORD, PHONE)
+            VALUES (v_user_id, v_districts(d) || ' HR Assistant', 'hr' || v_user_id || '@auratest.local',
+                    'Test@12345', '018' || LPAD(TO_CHAR(v_user_id), 8, '0'));
+            INSERT INTO EMPLOYEE (EMPLOYEE_ID, ORG_ID, GENDER, STATUS, NID)
+            VALUES (v_user_id, v_org_id, CASE MOD(v_user_id, 2) WHEN 0 THEN 'Male' ELSE 'Female' END,
+                    'Active', '9' || LPAD(TO_CHAR(v_user_id), 9, '0'));
+            INSERT INTO HR_ADMIN (HR_ID, SUPERVISOR_ID, DEPARTMENT, REFERRAL_AUTHORITY, PERMISSION_LEVEL, STATUS)
+            VALUES (v_user_id, v_high_hr_id, 'Front Desk', 'Restricted', 'Low', 'Active');
+
+            -- SERVICE PROVIDERS (4 per org, one per specialization)
+            FOR p IN 1 .. 4 LOOP
+                v_user_id := SEQ_APP_USER_ID.NEXTVAL;
+                INSERT INTO APP_USER (USER_ID, NAME, EMAIL, PASSWORD, PHONE)
+                VALUES (v_user_id, v_districts(d) || ' ' || v_specializations(p),
+                        'provider' || v_user_id || '@auratest.local', 'Test@12345',
+                        '019' || LPAD(TO_CHAR(v_user_id), 8, '0'));
+                INSERT INTO EMPLOYEE (EMPLOYEE_ID, ORG_ID, GENDER, STATUS, NID)
+                VALUES (v_user_id, v_org_id, CASE MOD(v_user_id, 2) WHEN 0 THEN 'Male' ELSE 'Female' END,
+                        'Active', '9' || LPAD(TO_CHAR(v_user_id), 9, '0'));
+                INSERT INTO SERVICE_PROVIDER (PROVIDER_ID, SPECIALIZATION)
+                VALUES (v_user_id, v_specializations(p));
+            END LOOP;
+
+            v_created := v_created + 1;
+        END LOOP;
+
+        COMMIT;  -- commit after each district so progress isn't lost on interruption
+    END LOOP;
+
+    DBMS_OUTPUT.PUT_LINE('Done. Organisations created this run: ' || v_created);
+END;
+/
+SELECT
+    u.NAME     AS PROVIDER_NAME,
+    u.EMAIL    AS LOGIN_EMAIL,
+    u.PASSWORD AS LOGIN_PASSWORD,
+    o.NAME     AS ORGANISATION
+FROM SERVICE_PROVIDER sp
+JOIN APP_USER u     ON u.USER_ID = sp.PROVIDER_ID
+JOIN EMPLOYEE e     ON e.EMPLOYEE_ID = sp.PROVIDER_ID
+JOIN ORGANISATION o ON o.ORG_ID = e.ORG_ID
+WHERE u.EMAIL LIKE 'provider%@auratest.local'
+ORDER BY o.NAME, u.NAME
+FETCH FIRST 20 ROWS ONLY;
+
+SELECT o.NAME AS ORGANISATION,
+       u.NAME AS HR_NAME,
+       u.EMAIL AS LOGIN_EMAIL,
+       u.PASSWORD AS LOGIN_PASSWORD,
+       e.EMPLOYEE_CODE,
+       h.REFERRAL_AUTHORITY
+  FROM ORGANISATION o
+  JOIN EMPLOYEE e   ON e.ORG_ID = o.ORG_ID
+  JOIN HR_ADMIN h   ON h.HR_ID = e.EMPLOYEE_ID
+  JOIN APP_USER u   ON u.USER_ID = e.EMPLOYEE_ID
+ WHERE h.PERMISSION_LEVEL = 'Medium'
+ ORDER BY o.NAME;

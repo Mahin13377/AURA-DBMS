@@ -9,19 +9,19 @@ DECLARE
         'SEQ_APP_USER_ID', 'SEQ_LOCATION_ID', 'SEQ_CHILD_ID',
         'SEQ_SERVICE_RECORD_ID', 'SEQ_PAYMENT_ID', 'SEQ_ORG_SERVICE_ID',
         'SEQ_ASSIGNMENT_ID', 'SEQ_REFERRAL_ID', 'SEQ_SCHEDULE_ID',
-        'SEQ_FACILITY_ID'
+        'SEQ_FACILITY_ID', 'SEQ_ORG_ID'
     );
     v_tables t_name_list := t_name_list(
         'APP_USER', 'LOCATION', 'CHILD_PROFILE',
         'CHILD_SERVICE_RECORD', 'PAYMENT', 'ORGANISATION_SERVICE',
         'SERVICE_ASSIGNMENT', 'REFERRAL', 'SCHEDULE',
-        'ORGANISATION_FACILITY'
+        'ORGANISATION_FACILITY', 'ORGANISATION'
     );
     v_columns t_name_list := t_name_list(
         'USER_ID', 'LOCATION_ID', 'CHILD_ID',
         'RECORD_ID', 'PAYMENT_ID', 'ORG_SER_ID',
         'ASSIGNMENT_ID', 'REFERRAL_ID', 'SCH_ID',
-        'FACILITY_ID'
+        'FACILITY_ID', 'ORG_ID'
     );
     v_exists NUMBER;
     v_start  NUMBER;
@@ -46,5 +46,3 @@ BEGIN
     END LOOP;
 END;
 /
-
-

@@ -937,7 +937,7 @@ app.put("/api/parents/:parentId/enrollments/:recordId/cancel", async (req, res) 
     if (![parentId, recordId].every(Number.isFinite)) {
         return res.status(400).json({ error: "Invalid parent or service record id." });
     }
-
+    ///procedure
     let connection;
     try {
         connection = await getConnection();

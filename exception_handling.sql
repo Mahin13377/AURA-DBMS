@@ -39,6 +39,10 @@ BEGIN
        END
      WHERE PAYMENT_ID = p_payment_id;
 
+     
+//////hrroutes 654 line e call hoise
+////hr jokhon payment accept korbe and parent jokhon servoce cancel and chabe
+
 EXCEPTION
     WHEN NO_DATA_FOUND THEN
         RAISE_APPLICATION_ERROR(-20021, 'Payment was not found in this organisation.');
