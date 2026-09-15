@@ -10,6 +10,7 @@ function downloadReceipt(payment) {
     'AURA Payment Receipt',
     `Payment ID: ${payment.id}`,
     `Date: ${formatDate(payment.date)}`,
+    ...(payment.refundDate ? [`Refund date: ${formatDate(payment.refundDate)}`] : []),
     `Child: ${payment.childName || '-'}`,
     `Service: ${payment.service}`,
     `Organisation: ${payment.organisation}`,
@@ -80,7 +81,7 @@ export default function Payments() {
         {payments.length ? (
           <div className="table-wrap">
             <table>
-              <thead><tr><th>Payment ID</th><th>Date</th><th>Child</th><th>Service</th><th>Method</th><th>Amount</th><th>Status</th><th>Action</th></tr></thead>
+              <thead><tr><th>Payment ID</th><th>Payment date</th><th>Refund date</th><th>Child</th><th>Service</th><th>Method</th><th>Amount</th><th>Status</th><th>Action</th></tr></thead>
               <tbody>
                 {payments.map((payment) => {
                   const paymentStatus = String(payment.status || '').toUpperCase()
@@ -89,6 +90,7 @@ export default function Payments() {
                     <tr key={payment.id}>
                       <td>{payment.id}</td>
                       <td>{formatDate(payment.date)}</td>
+                      <td>{payment.refundDate ? formatDate(payment.refundDate) : '—'}</td>
                       <td>{payment.childName}</td>
                       <td>{payment.service}</td>
                       <td>{payment.method || 'Not recorded'}</td>

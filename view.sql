@@ -1,14 +1,19 @@
+-- KI KORE: Enrollment, services, payments, attendance and provider workload-er reusable views create kore.
+-- KOTHAI CALL HOY: publicRoutes.js, parentRoutes.js, providerRoutes.js and hrRoutes.js use kore.
+-- BACKEND: FROM VW_SERVICE_AVAILABILITY, FROM VW_ENROLLMENT_JOURNEY, FROM VW_PAYMENT_DETAILS, FROM VW_ATTENDANCE_SUMMARY
+
+
+
 SET SERVEROUTPUT ON
 SET DEFINE OFF
 
-////parentsroutes e 440 number line
-/*Parent-er jonno child's service journey dekhanor jonno.
-
-Eta ek jaygay niye ashe:
-
-Child information+Organisation + service+Fee/duration+Service status/progress+Assigned provider+
-Provider specialization +Provider schedule +Attendance session count +Present count + Attendance rate*/
+-- Used by the parent enrollment route.
+-- Combines child, organisation, service, provider, schedule and attendance data.
 CREATE OR REPLACE VIEW VW_ENROLLMENT_JOURNEY AS
+-- OBJECT: VW_ENROLLMENT_JOURNEY
+-- KAJ: Child service request, provider, schedule, progress and attendance combine kore.
+-- EXACT BACKEND LINE: FROM VW_ENROLLMENT_JOURNEY
+-- CALLED FROM: autism-parent-backend/routes/parentRoutes.js
 SELECT
     c.PARENT_ID,
     csr.RECORD_ID,
@@ -74,10 +79,13 @@ LEFT JOIN SCHEDULE sch
  AND sch.PROVIDER_ID = latest_sch.PROVIDER_ID
  AND sch.ORG_SER_ID = latest_sch.ORG_SER_ID;
 
-//////employee routes e 95 number line e call hoise
-/*Organisation + Location + Service name + Description
- + Fee + Capacity + Duration + Age group + Available slots + Open enrollments.*/
+-- Used by the public and employee service routes.
+-- Combines organisation, location, service, capacity and enrollment data.
 CREATE OR REPLACE VIEW VW_SERVICE_AVAILABILITY AS
+-- OBJECT: VW_SERVICE_AVAILABILITY
+-- KAJ: Service fee, capacity, age group, available slots and open enrollments dekhay.
+-- EXACT BACKEND LINE: FROM VW_SERVICE_AVAILABILITY
+-- CALLED FROM: autism-parent-backend/routes/publicRoutes.js
 SELECT
     os.ORG_SER_ID,
     os.ORG_ID,
@@ -103,9 +111,13 @@ JOIN ORGANISATION o ON o.ORG_ID = os.ORG_ID
 LEFT JOIN LOCATION l ON l.LOCATION_ID = o.LOC_ID;
 
 
-//////hrroutes e 459 number line e call hoise
-/*PAYMENT + PAYS + CHILD_SERVICE_RECORD + CHILD_PROFILE + ORGANISATION_SERVICE*/
+-- Used by the HR payment route.
+-- Combines payment, parent, child, service record and organisation service data.
 CREATE OR REPLACE VIEW VW_PAYMENT_DETAILS AS
+-- OBJECT: VW_PAYMENT_DETAILS
+-- KAJ: Parent, child, service, payment date and refund date combine kore.
+-- EXACT BACKEND LINE: FROM VW_PAYMENT_DETAILS v
+-- CALLED FROM: autism-parent-backend/routes/hrRoutes.js
 SELECT
     p.PAYMENT_ID,
     py.PARENT_ID,
@@ -117,6 +129,7 @@ SELECT
     os.SERVICE_NAME,
     p.AMOUNT,
     p.PAYMENT_DATE,
+    p.REFUND_DATE,
     p.METHOD,
     p.STATUS
 FROM PAYMENT p
@@ -125,9 +138,13 @@ JOIN CHILD_SERVICE_RECORD csr ON csr.RECORD_ID = py.RECORD_ID
 JOIN CHILD_PROFILE c ON c.CHILD_ID = csr.CHILD_ID
 JOIN ORGANISATION_SERVICE os ON os.ORG_SER_ID = p.ORG_SER_ID;
 
-/////providerroutes e 760 line e call hoise
+-- Used by the provider attendance route.
 
 CREATE OR REPLACE VIEW VW_ATTENDANCE_SUMMARY AS
+-- OBJECT: VW_ATTENDANCE_SUMMARY
+-- KAJ: Present, Absent, Late, Excused, rate and last session summarize kore.
+-- EXACT BACKEND LINE: FROM VW_ATTENDANCE_SUMMARY s
+-- CALLED FROM: autism-parent-backend/routes/providerRoutes.js
 SELECT
     csr.RECORD_ID,
     csr.CHILD_ID,
@@ -145,6 +162,10 @@ GROUP BY csr.RECORD_ID, csr.CHILD_ID, csr.ORG_SER_ID;
 
 
 CREATE OR REPLACE VIEW VW_PROVIDER_WORKLOAD AS
+-- OBJECT: VW_PROVIDER_WORKLOAD
+-- KAJ: Provider-wise pending, active, completed and total assignment count dey.
+-- EXACT SQL LINE: FROM VW_PROVIDER_WORKLOAD
+-- CALLED FROM: PR_GET_PROVIDER_WORKLOAD in cursor.sql.
 SELECT
     sp.PROVIDER_ID,
     e.ORG_ID,
@@ -178,5 +199,3 @@ LEFT JOIN (
      GROUP BY PROVIDER_ID
 ) provider_schedule ON provider_schedule.PROVIDER_ID = sp.PROVIDER_ID
 GROUP BY sp.PROVIDER_ID, e.ORG_ID, u.NAME, u.EMAIL, sp.SPECIALIZATION, e.STATUS;
-
-

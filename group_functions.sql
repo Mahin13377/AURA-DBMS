@@ -1,9 +1,19 @@
+-- KI KORE: Payment summary, service capacity alert ebong attendance report GROUP BY/HAVING views create kore.
+-- KOTHAI CALL HOY: install_dbms_features.sql install kore; hrRoutes.js dashboard queries use kore.
+--BACKEND: FROM VW_MONTHLY_PAYMENT_SUMMARY, FROM VW_SERVICE_CAPACITY_ALERT, FROM VW_SERVICE_ATTENDANCE_REPORT
+
+
+
 SET SERVEROUTPUT ON
 SET DEFINE OFF
 
 
 
 CREATE OR REPLACE VIEW VW_MONTHLY_PAYMENT_SUMMARY AS
+-- OBJECT: VW_MONTHLY_PAYMENT_SUMMARY
+-- KAJ: Monthly transaction, paid/refunded total and average paid amount calculate kore.
+-- EXACT BACKEND LINE: FROM VW_MONTHLY_PAYMENT_SUMMARY
+-- CALLED FROM: autism-parent-backend/routes/hrRoutes.js
 SELECT
     os.ORG_ID,
     TRUNC(p.PAYMENT_DATE, 'MM') AS PAYMENT_MONTH,
@@ -17,6 +27,10 @@ WHERE p.PAYMENT_DATE IS NOT NULL
 GROUP BY os.ORG_ID, TRUNC(p.PAYMENT_DATE, 'MM');
 
 CREATE OR REPLACE VIEW VW_SERVICE_CAPACITY_ALERT AS
+-- OBJECT: VW_SERVICE_CAPACITY_ALERT
+-- KAJ: Available slot 5 ba tar kom services HAVING diye ber kore.
+-- EXACT BACKEND LINE: FROM VW_SERVICE_CAPACITY_ALERT
+-- CALLED FROM: autism-parent-backend/routes/hrRoutes.js
 SELECT
     os.ORG_ID,
     os.ORG_SER_ID,
@@ -30,6 +44,10 @@ GROUP BY os.ORG_ID, os.ORG_SER_ID, os.SERVICE_NAME, os.CAPACITY
 HAVING FN_AVAILABLE_SLOTS(os.ORG_SER_ID) <= 5;
 
 CREATE OR REPLACE VIEW VW_SERVICE_ATTENDANCE_REPORT AS
+-- OBJECT: VW_SERVICE_ATTENDANCE_REPORT
+-- KAJ: Service-wise enrollment and attendance status totals calculate kore.
+-- EXACT BACKEND LINE: FROM VW_SERVICE_ATTENDANCE_REPORT
+-- CALLED FROM: autism-parent-backend/routes/hrRoutes.js
 SELECT
     os.ORG_ID,
     os.ORG_SER_ID,
@@ -53,5 +71,4 @@ LEFT JOIN CHILD_SERVICE_RECORD csr ON csr.ORG_SER_ID = os.ORG_SER_ID
 LEFT JOIN ATTENDANCE a ON a.RECORD_ID = csr.RECORD_ID
 GROUP BY os.ORG_ID, os.ORG_SER_ID, os.SERVICE_NAME
 HAVING COUNT(DISTINCT csr.RECORD_ID) > 0;
-
 

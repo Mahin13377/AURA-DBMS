@@ -1,3 +1,10 @@
+-- KI KORE: New IDs-er 11-ti sequence current MAX(ID)-er por theke safely create kore.
+-- KOTHAI CALL HOY: Installer, insert and existing-data sync script theke.
+-- EXACT CALL LINES: @@sequences.sql in install_dbms_features.sql, insert.sql and sync_existing_bulk_staff.sql
+-- BACKEND USAGE: nextSequenceValue(connection, "SEQ_...") helper sequence NEXTVAL ney.
+
+
+
 SET SERVEROUTPUT ON
 SET DEFINE OFF
 

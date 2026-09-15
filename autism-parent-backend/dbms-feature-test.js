@@ -27,7 +27,8 @@ const EXPECTED_OBJECTS = [
     "SEQ_ASSIGNMENT_ID",
     "SEQ_REFERRAL_ID",
     "SEQ_SCHEDULE_ID",
-    "SEQ_FACILITY_ID"
+    "SEQ_FACILITY_ID",
+    "SEQ_ORG_ID"
 ];
 
 async function main() {

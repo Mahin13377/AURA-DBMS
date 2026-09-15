@@ -193,32 +193,37 @@ For a new database, run the scripts in this order with **Run Script (F5)**:
     insert.sql
     install_dbms_features.sql
     check_dbms_features.sql
+    generate_staff_directories.sql
 
 `table_final.sql` loads `adt.sql` before creating `CHILD_PROFILE`, so the
 `MEDICAL_INFO_TYPE` object exists when the table is created.
 
-For an existing database that still has the separate `DIAGNOSIS_TYPE`,
-`BLOOD_GROUP`, and `MEDICAL_HISTORY` columns, run this once instead of
-recreating all tables:
+`insert.sql` contains both the original sample records and the 128 bulk
+organisations. After inserting the original fixed-ID records, it loads
+`sequences.sql`, adds the bulk organisations and staff, creates provider
+schedules, converts generated login emails to Gmail/Yahoo test addresses, and
+assigns deterministic staff names.
 
-    migrate_medical_info_to_adt.sql
+`generate_staff_directories.sql` writes `admin_directory.txt`,
+`medium_hr_directory.txt`, and `providers_directory.txt` from the connected
+Oracle database. Always regenerate these files locally because sequence values
+can differ between databases.
 
-The migration copies the existing medical values into the ADT and verifies the
-result. Do not run `insert.sql` again on a database that already contains the
-sample records.
+For the existing MAHIN_AURA database with 133 organisations and the bulk staff
+already inserted, do not run `insert.sql` again. Run:
 
-For the existing MAHIN_AURA database, where the ADT, tables and sample data are
-already installed, run only:
-
+    sync_existing_bulk_staff.sql
     install_dbms_features.sql
     check_dbms_features.sql
     subquery.sql
 
+The synchronization script safely adds missing provider schedules, updates only
+generated `.local` test emails, reapplies deterministic staff names, and
+regenerates the three staff-directory files from the live database. It is safe
+to rerun.
+
 The installer loads the independent sequence, constraint, index, function,
 view, group-function, PL/SQL, cursor, exception-handling and trigger modules.
-See `DBMS_FEATURES_PLACEMENT.txt` for their live API/UI connections.
-See `FINAL_WORKFLOW_AND_FIXES.txt` for the corrected payment, refund,
-cancellation, attendance, progress, medical and HR-report workflow.
 
 Before packaging, run `npm run workflow:test` inside the backend folder. This
 static integration check verifies the procedure/view/UI connections and the

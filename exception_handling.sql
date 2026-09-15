@@ -1,9 +1,23 @@
+-- KI KORE: Refund approve/reject validation, status update ebong automatic refund date handle kore.
+-- KOTHAI CALL HOY: install_dbms_features.sql install kore; hrRoutes.js-er refund route use kore.
+-- EXACT INSTALL LINE: @@exception_handling.sql
+-- EXACT BACKEND CALL: PR_RESOLVE_REFUND(:paymentId, :orgId, :decision);
+
+
+
 SET SERVEROUTPUT ON
 SET DEFINE OFF
 
 
 
 CREATE OR REPLACE PROCEDURE PR_RESOLVE_REFUND (
+-- OBJECT: PR_RESOLVE_REFUND
+-- CALLED FROM: autism-parent-backend/routes/hrRoutes.js refund route.
+-- EXACT BACKEND CALL: PR_RESOLVE_REFUND(:paymentId, :orgId, :decision);
+-- CHECKS: APPROVE/REJECT, same organisation and Refund Requested status.
+-- APPROVE: Status Refunded and REFUND_DATE = SYSDATE.
+-- REJECT: Status Paid and REFUND_DATE NULL.
+-- ERRORS: Missing payment, invalid decision and invalid state-er clear error dey.
     p_payment_id IN NUMBER,
     p_org_id     IN NUMBER,
     p_decision   IN VARCHAR2
@@ -36,12 +50,15 @@ BEGIN
        SET STATUS = CASE
            WHEN v_decision = 'APPROVE' THEN 'Refunded'
            ELSE 'Paid'
-       END
+       END,
+           REFUND_DATE = CASE
+               WHEN v_decision = 'APPROVE' THEN SYSDATE
+               ELSE NULL
+           END
      WHERE PAYMENT_ID = p_payment_id;
 
      
-//////hrroutes 654 line e call hoise
-////hr jokhon payment accept korbe and parent jokhon servoce cancel and chabe
+-- Called by the HR route when resolving a refund after service cancellation.
 
 EXCEPTION
     WHEN NO_DATA_FOUND THEN
@@ -54,5 +71,3 @@ EXCEPTION
         RAISE;
 END PR_RESOLVE_REFUND;
 /
-
-

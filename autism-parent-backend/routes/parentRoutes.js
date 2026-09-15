@@ -466,6 +466,7 @@ app.get("/api/parents/:parentId/portal", async (req, res) => {
         const paymentResult = await connection.execute(
             `SELECT DISTINCT p.PAYMENT_ID, p.ORG_SER_ID, p.AMOUNT,
                     TO_CHAR(p.PAYMENT_DATE,'YYYY-MM-DD') AS PAYMENT_DATE,
+                    TO_CHAR(p.REFUND_DATE,'YYYY-MM-DD') AS REFUND_DATE,
                     p.METHOD, p.STATUS, os.SERVICE_NAME, o.NAME AS ORGANISATION_NAME,
                     py.RECORD_ID, c.NAME AS CHILD_NAME
                FROM PAYS py
@@ -543,6 +544,7 @@ app.get("/api/parents/:parentId/portal", async (req, res) => {
             recordId: parentNumber(row.RECORD_ID),
             childName: row.CHILD_NAME,
             date: row.PAYMENT_DATE,
+            refundDate: row.REFUND_DATE,
             method: row.METHOD,
             status: row.STATUS,
             amount: row.AMOUNT == null ? 0 : Number(row.AMOUNT),

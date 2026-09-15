@@ -1,19 +1,16 @@
-P:S: This is only for Mahin. Others need to adjust their on setup accoding to where oracle is installed!!!!!
-
-This folder has been adjusted for:
+This backend is configured for:
 - Oracle Database 11g XE
-- Oracle client path:
-  E:\Oracle\app\oracle\product\11.2.0\server\bin
 - node-oracledb 6.10.0 Thick mode
 - React frontend on http://localhost:5173
 - Backend on http://localhost:5000
 
-IMPORTANT:
-The old node_modules and package-lock.json were intentionally removed because they used oracledb 7.0.1.
+Each teammate must copy .env.example to .env and set ORACLE_CLIENT_LIB_DIR to
+the Oracle client path on that computer. The default fallback is Mahin's path:
+E:\Oracle\app\oracle\product\11.2.0\server\bin
 
 1. Open CMD in this folder.
 2. Run:
-   npm install
+   npm ci
 
 3. Test Oracle:
    npm run db:test
@@ -32,5 +29,10 @@ Expected:
    http://localhost:5000/api/organisations
 
 If login fails, edit .env and set DB_USER / DB_PASSWORD to the Oracle user that owns your AURA tables.
+
+Database scripts are in the project root. Follow the Database Setup section in
+README.md. Staff-directory files must be generated from each local database by
+running @generate_staff_directories.sql in SQL*Plus; copied directories from a
+different database may contain different sequence-generated account IDs.
 
 If Node reports a missing Microsoft Visual C++ runtime DLL, reinstall the supported Microsoft Visual C++ Redistributable before retrying.

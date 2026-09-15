@@ -20,7 +20,7 @@ function safeText(value, fallback = '—') {
   return value == null || value === '' ? fallback : value
 }
 
-const blankPayment = { amount: '', method: '', status: 'Pending', paymentDate: '' }
+const blankPayment = { amount: '', method: '', status: 'Pending' }
 
 export default function HrParents() {
   const session = getEmployeeSession()
@@ -214,7 +214,6 @@ export default function HrParents() {
       amount: payment.AMOUNT == null ? '' : String(payment.AMOUNT),
       method: payment.METHOD || '',
       status: confirmSubmittedPayment && submittedForVerification ? 'Paid' : payment.STATUS || 'Pending',
-      paymentDate: payment.PAYMENT_DATE || '',
     })
     setError('')
     setMessage('')
@@ -268,7 +267,6 @@ export default function HrParents() {
         amount: Number(paymentForm.amount),
         method: paymentForm.method,
         status: paymentForm.status,
-        paymentDate: paymentForm.paymentDate || null,
       })
       setMessage(result.message)
       setPaymentEdit(null)
@@ -431,7 +429,7 @@ export default function HrParents() {
 
           <div className="parent-detail-section">
             <h3>Payments <span>{details.payments?.length || 0}</span></h3>
-            <div className="functional-table-wrap"><table className="functional-table parent-detail-table"><thead><tr><th>ID</th><th>Service</th><th>Amount</th><th>Date</th><th>Method</th><th>Status</th><th>Action</th></tr></thead><tbody>
+            <div className="functional-table-wrap"><table className="functional-table parent-detail-table"><thead><tr><th>ID</th><th>Service</th><th>Amount</th><th>Payment date</th><th>Refund date</th><th>Method</th><th>Status</th><th>Action</th></tr></thead><tbody>
               {(details.payments || []).map((row) => {
                 const paymentStatus = String(row.STATUS || '').toUpperCase()
                 const awaitingVerification = paymentStatus === 'VERIFICATION PENDING'
@@ -440,9 +438,9 @@ export default function HrParents() {
                 const canAct = details.canManagePayments
                   && Number(row.ORG_ID) === Number(details.organisationId)
                   && (editablePending || awaitingVerification || awaitingRefund)
-                return <tr key={row.PAYMENT_ID}><td>#{row.PAYMENT_ID}</td><td>{row.SERVICE_NAME}<small>{row.ORGANISATION_NAME}</small></td><td>৳ {row.AMOUNT ?? 0}</td><td>{row.PAYMENT_DATE || '—'}</td><td>{row.METHOD || '—'}</td><td><StatusBadge>{row.STATUS || 'Pending'}</StatusBadge></td><td>{canAct ? <button className={`table-edit-button ${awaitingVerification ? 'payment-verify-button' : ''} ${awaitingRefund ? 'payment-refund-button' : ''}`} type="button" onClick={() => startPaymentEdit(row, awaitingVerification)}>{awaitingRefund || awaitingVerification ? <DollarSign size={14} /> : <Edit3 size={14} />} {awaitingRefund ? 'Review refund' : awaitingVerification ? 'Verify payment' : 'Edit pending charge'}</button> : <span className="read-only-label">Read only</span>}</td></tr>
+                return <tr key={row.PAYMENT_ID}><td>#{row.PAYMENT_ID}</td><td>{row.SERVICE_NAME}<small>{row.ORGANISATION_NAME}</small></td><td>৳ {row.AMOUNT ?? 0}</td><td>{row.PAYMENT_DATE || '—'}</td><td>{row.REFUND_DATE || '—'}</td><td>{row.METHOD || '—'}</td><td><StatusBadge>{row.STATUS || 'Pending'}</StatusBadge></td><td>{canAct ? <button className={`table-edit-button ${awaitingVerification ? 'payment-verify-button' : ''} ${awaitingRefund ? 'payment-refund-button' : ''}`} type="button" onClick={() => startPaymentEdit(row, awaitingVerification)}>{awaitingRefund || awaitingVerification ? <DollarSign size={14} /> : <Edit3 size={14} />} {awaitingRefund ? 'Review refund' : awaitingVerification ? 'Verify payment' : 'Edit pending charge'}</button> : <span className="read-only-label">Read only</span>}</td></tr>
               })}
-              {!details.payments?.length && <tr><td colSpan="7" className="employee-empty-cell">No payment records.</td></tr>}
+              {!details.payments?.length && <tr><td colSpan="8" className="employee-empty-cell">No payment records.</td></tr>}
             </tbody></table></div>
 
             {paymentEdit && <form id={`payment-review-${paymentEdit.PAYMENT_ID}`} className={`payment-management-form ${String(paymentEdit.STATUS || '').toUpperCase() === 'VERIFICATION PENDING' ? 'payment-verification-form' : ''} ${String(paymentEdit.STATUS || '').toUpperCase() === 'REFUND REQUESTED' ? 'payment-refund-form' : ''}`} onSubmit={String(paymentEdit.STATUS || '').toUpperCase() === 'REFUND REQUESTED' ? (event) => event.preventDefault() : savePayment}>
@@ -452,12 +450,11 @@ export default function HrParents() {
                 <div className="refund-review-summary"><div><span>Amount</span><strong>৳ {paymentEdit.AMOUNT ?? 0}</strong></div><div><span>Original method</span><strong>{paymentEdit.METHOD || 'Not recorded'}</strong></div><div><span>Payment date</span><strong>{paymentEdit.PAYMENT_DATE || 'Not recorded'}</strong></div><div><span>Current status</span><StatusBadge>{paymentEdit.STATUS}</StatusBadge></div></div>
                 <div className="refund-decision-actions"><button className="attendance-secondary-button" type="button" disabled={paymentSaving} onClick={() => saveRefundDecision('Reject')}><X size={15} /> Reject refund (keep Paid)</button><button className="attendance-save-button refund-confirm-button" type="button" disabled={paymentSaving} onClick={() => saveRefundDecision('Approve')}><DollarSign size={15} /> {paymentSaving ? 'Saving…' : 'Confirm refunded'}</button></div>
               </> : <>
-                {String(paymentEdit.STATUS || '').toUpperCase() === 'VERIFICATION PENDING' && <p className="payment-verification-note">The parent submitted this payment. Select the method you received, check the payment date, then save it as Paid. Confirming it activates the enrolled service.</p>}
+                {String(paymentEdit.STATUS || '').toUpperCase() === 'VERIFICATION PENDING' && <p className="payment-verification-note">The parent submitted this payment. Select the method you received, then save it as Paid. The payment date is recorded automatically when you confirm it.</p>}
                 <label><span>Amount *</span><input type="number" min="0.01" step="0.01" value={paymentForm.amount} disabled={String(paymentEdit.STATUS || '').toUpperCase() === 'VERIFICATION PENDING'} onChange={(e) => setPaymentForm({ ...paymentForm, amount: e.target.value })} required /></label>
                 {String(paymentEdit.STATUS || '').toUpperCase() === 'VERIFICATION PENDING' && <>
                   <label><span>Payment method *</span><select required value={paymentForm.method} onChange={(e) => setPaymentForm({ ...paymentForm, method: e.target.value })}><option value="">Select payment method</option><option>Cash</option><option>Mobile Banking</option><option>Bank Transfer</option><option>Card</option></select></label>
                   <label><span>Status</span><input value="Paid" disabled /></label>
-                  <label><span>Payment date</span><input type="date" value={paymentForm.paymentDate} onChange={(e) => setPaymentForm({ ...paymentForm, paymentDate: e.target.value })} /></label>
                 </>}
                 {String(paymentEdit.STATUS || '').toUpperCase() === 'PENDING' && <>
                   <label><span>Status</span><input value="Pending" disabled /></label>

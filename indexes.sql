@@ -1,3 +1,7 @@
+-- KI KORE: Common JOIN/FILTER columns-er performance indexes idempotently create kore.
+
+
+
 SET SERVEROUTPUT ON
 SET DEFINE OFF
 

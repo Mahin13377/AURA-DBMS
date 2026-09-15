@@ -828,7 +828,9 @@ COMMIT;
 COMMIT;
 PROMPT AURA sample data insertion finished.
 
-
+-- The bulk section uses sequences. Create them only after the original
+-- fixed-ID sample rows exist so every sequence starts above current data.
+@@sequences.sql
 
 SET SERVEROUTPUT ON
 SET DEFINE OFF
@@ -984,28 +986,182 @@ BEGIN
     DBMS_OUTPUT.PUT_LINE('Done. Organisations created this run: ' || v_created);
 END;
 /
-SELECT
-    u.NAME     AS PROVIDER_NAME,
-    u.EMAIL    AS LOGIN_EMAIL,
-    u.PASSWORD AS LOGIN_PASSWORD,
-    o.NAME     AS ORGANISATION
-FROM SERVICE_PROVIDER sp
-JOIN APP_USER u     ON u.USER_ID = sp.PROVIDER_ID
-JOIN EMPLOYEE e     ON e.EMPLOYEE_ID = sp.PROVIDER_ID
-JOIN ORGANISATION o ON o.ORG_ID = e.ORG_ID
-WHERE u.EMAIL LIKE 'provider%@auratest.local'
-ORDER BY o.NAME, u.NAME
-FETCH FIRST 20 ROWS ONLY;
 
-SELECT o.NAME AS ORGANISATION,
-       u.NAME AS HR_NAME,
-       u.EMAIL AS LOGIN_EMAIL,
-       u.PASSWORD AS LOGIN_PASSWORD,
-       e.EMPLOYEE_CODE,
-       h.REFERRAL_AUTHORITY
-  FROM ORGANISATION o
-  JOIN EMPLOYEE e   ON e.ORG_ID = o.ORG_ID
-  JOIN HR_ADMIN h   ON h.HR_ID = e.EMPLOYEE_ID
-  JOIN APP_USER u   ON u.USER_ID = e.EMPLOYEE_ID
- WHERE h.PERMISSION_LEVEL = 'Medium'
- ORDER BY o.NAME;
+-- Create one schedule for every bulk-generated provider that does not have one.
+DECLARE
+    TYPE t_str_list IS TABLE OF VARCHAR2(60);
+
+    v_specializations t_str_list := t_str_list(
+        'Speech Therapist','Occupational Therapist','Behavioral Therapist','Special Educator'
+    );
+    v_service_names t_str_list := t_str_list(
+        'Speech Therapy','Occupational Therapy','Behavioral Therapy','Early Intervention Program'
+    );
+    v_days t_str_list := t_str_list(
+        'Saturday','Sunday','Monday','Tuesday','Wednesday','Thursday','Friday'
+    );
+
+    v_spec_index NUMBER;
+    v_org_ser_id NUMBER;
+    v_exists NUMBER;
+    v_day_pick NUMBER;
+    v_start_time VARCHAR2(10);
+    v_end_time VARCHAR2(10);
+    v_created NUMBER := 0;
+
+    CURSOR c_providers IS
+        SELECT sp.PROVIDER_ID, sp.SPECIALIZATION, e.ORG_ID
+          FROM SERVICE_PROVIDER sp
+          JOIN EMPLOYEE e ON e.EMPLOYEE_ID = sp.PROVIDER_ID
+          JOIN APP_USER u ON u.USER_ID = sp.PROVIDER_ID
+         WHERE u.EMAIL LIKE 'provider%@%';
+BEGIN
+    FOR r IN c_providers LOOP
+        SELECT COUNT(*) INTO v_exists
+          FROM SCHEDULE
+         WHERE PROVIDER_ID = r.PROVIDER_ID;
+
+        CONTINUE WHEN v_exists > 0;
+
+        v_spec_index := NULL;
+        FOR i IN 1 .. v_specializations.COUNT LOOP
+            IF v_specializations(i) = r.SPECIALIZATION THEN
+                v_spec_index := i;
+            END IF;
+        END LOOP;
+
+        v_org_ser_id := NULL;
+        IF v_spec_index IS NOT NULL THEN
+            BEGIN
+                SELECT ORG_SER_ID INTO v_org_ser_id
+                  FROM ORGANISATION_SERVICE
+                 WHERE ORG_ID = r.ORG_ID
+                   AND SERVICE_NAME = v_service_names(v_spec_index)
+                   AND ROWNUM = 1;
+            EXCEPTION
+                WHEN NO_DATA_FOUND THEN
+                    v_org_ser_id := NULL;
+            END;
+        END IF;
+
+        IF v_org_ser_id IS NULL THEN
+            BEGIN
+                SELECT ORG_SER_ID INTO v_org_ser_id
+                  FROM ORGANISATION_SERVICE
+                 WHERE ORG_ID = r.ORG_ID
+                   AND ROWNUM = 1;
+            EXCEPTION
+                WHEN NO_DATA_FOUND THEN
+                    v_org_ser_id := NULL;
+            END;
+        END IF;
+
+        CONTINUE WHEN v_org_ser_id IS NULL;
+
+        v_day_pick := MOD(r.PROVIDER_ID, 7) + 1;
+        IF MOD(r.PROVIDER_ID, 2) = 0 THEN
+            v_start_time := '09:00 AM';
+            v_end_time := '11:00 AM';
+        ELSE
+            v_start_time := '02:00 PM';
+            v_end_time := '04:00 PM';
+        END IF;
+
+        INSERT INTO SCHEDULE
+            (SCH_ID, PROVIDER_ID, ORG_SER_ID, START_TIME, END_TIME, AVAILABLE_DAY, STATUS)
+        VALUES
+            (SEQ_SCHEDULE_ID.NEXTVAL, r.PROVIDER_ID, v_org_ser_id,
+             v_start_time, v_end_time, v_days(v_day_pick), 'Active');
+
+        v_created := v_created + 1;
+    END LOOP;
+
+    COMMIT;
+    DBMS_OUTPUT.PUT_LINE('Bulk provider schedules created: ' || v_created);
+END;
+/
+
+-- Convert generated local test addresses into the login addresses used by
+-- the staff directories. Re-running is safe because only .local rows change.
+UPDATE APP_USER
+   SET EMAIL = SUBSTR(EMAIL, 1, INSTR(EMAIL, '@') - 1) ||
+               CASE MOD(USER_ID, 2)
+                   WHEN 0 THEN '@gmail.com'
+                   ELSE '@yahoo.com'
+               END
+ WHERE EMAIL LIKE '%@auratest.local';
+
+UPDATE ORGANISATION
+   SET OFFICIAL_EMAIL = SUBSTR(OFFICIAL_EMAIL, 1, INSTR(OFFICIAL_EMAIL, '@') - 1) ||
+                        CASE MOD(ORG_ID, 2)
+                            WHEN 0 THEN '@gmail.com'
+                            ELSE '@yahoo.com'
+                        END
+ WHERE OFFICIAL_EMAIL LIKE '%@auratest.local';
+
+COMMIT;
+
+SET SERVEROUTPUT ON
+
+-- ================================================================
+-- Replaces the generic role-based names ("Bagerhat Admin",
+-- "Bagerhat HR Officer", "Bagerhat Speech Therapist", etc.) on every
+-- bulk-generated admin/HR/provider account with a realistic-looking
+-- Bengali name, matched to their existing GENDER.
+-- Only touches accounts identified by their email prefix
+-- (admin%/hr%/provider%) -- the 5 original seed organisations'
+-- real-named staff are never touched.
+-- Deterministic: re-running always assigns the same name to the
+-- same person (based on their USER_ID), so it's safe to re-run.
+-- ================================================================
+DECLARE
+    TYPE t_str_list IS TABLE OF VARCHAR2(30);
+
+    v_male_first t_str_list := t_str_list(
+        'Rafiq','Kamal','Jamal','Habib','Anwar','Shakil','Mizanur','Rezaul','Faruk','Nasir',
+        'Aminul','Zahid','Mahbub','Shahin','Rashed','Nazrul','Iqbal','Selim','Delwar','Motiur',
+        'Shafiq','Ashraf','Mostafa','Zakir','Alamgir','Rafiqul','Golam','Nurul','Shamsul','Enamul',
+        'Sirajul','Moinul','Aslam','Nazmul','Rubel','Sohel','Kamrul','Hasnat','Belal','Jasim'
+    );
+    v_female_first t_str_list := t_str_list(
+        'Nasrin','Shirin','Farida','Rashida','Salma','Rehana','Yasmin','Nargis','Ferdousi','Shahnaz',
+        'Rabeya','Nurjahan','Rokeya','Momtaz','Kohinoor','Suraiya','Parveen','Anwara','Halima','Rahima',
+        'Sultana','Roksana','Shamima','Nazma','Marufa','Sabina','Jesmin','Laila','Ayesha','Rina',
+        'Dilruba','Ruma','Tahmina','Israt','Farhana','Munira','Afroza','Taslima','Jharna','Rupa'
+    );
+    v_last t_str_list := t_str_list(
+        'Hossain','Islam','Rahman','Ahmed','Khan','Chowdhury','Uddin','Alam','Karim','Haque',
+        'Miah','Sarkar','Molla','Talukder','Sheikh','Akter','Bhuiyan','Kazi','Mondol','Pramanik'
+    );
+
+    CURSOR c_staff IS
+        SELECT u.USER_ID, e.GENDER
+          FROM APP_USER u
+          JOIN EMPLOYEE e ON e.EMPLOYEE_ID = u.USER_ID
+         WHERE u.EMAIL LIKE 'admin%@%'
+            OR u.EMAIL LIKE 'hr%@%'
+            OR u.EMAIL LIKE 'provider%@%';
+
+    v_first     VARCHAR2(30);
+    v_last_name VARCHAR2(30);
+    v_updated   NUMBER := 0;
+BEGIN
+    FOR r IN c_staff LOOP
+        IF UPPER(r.GENDER) = 'MALE' THEN
+            v_first := v_male_first(MOD(r.USER_ID, v_male_first.COUNT) + 1);
+        ELSE
+            v_first := v_female_first(MOD(r.USER_ID, v_female_first.COUNT) + 1);
+        END IF;
+        v_last_name := v_last(MOD(r.USER_ID + 11, v_last.COUNT) + 1);
+
+        UPDATE APP_USER
+           SET NAME = v_first || ' ' || v_last_name
+         WHERE USER_ID = r.USER_ID;
+
+        v_updated := v_updated + 1;
+    END LOOP;
+
+    COMMIT;
+    DBMS_OUTPUT.PUT_LINE('Names updated: ' || v_updated);
+END;
+/
