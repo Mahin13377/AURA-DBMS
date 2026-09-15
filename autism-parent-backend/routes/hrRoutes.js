@@ -347,28 +347,49 @@ app.get("/api/hr/:hrId/parents", async (req, res) => {
         const ctx = await getHrContext(connection, hrId);
         if (!ctx) return res.status(404).json({ error: "HR employee not found." });
 
+        // WITH-clause CTE used by GET /api/hr/:hrId/parents.
+        // It first identifies only the parents connected to the logged-in HR's organisation.
         const result = await connection.execute(
-            `SELECT u.USER_ID, u.NAME, u.EMAIL, u.PHONE,
+            `WITH ORG_PARENTS AS (
+                SELECT DISTINCT c.PARENT_ID
+                  FROM CHILD_PROFILE c
+                  JOIN CHILD_SERVICE_RECORD csr ON csr.CHILD_ID = c.CHILD_ID
+                  JOIN ORGANISATION_SERVICE os ON os.ORG_SER_ID = csr.ORG_SER_ID
+                 WHERE os.ORG_ID = :orgId
+             )
+             SELECT u.USER_ID, u.NAME, u.EMAIL, u.PHONE,
                     p.NID, p.GENDER, p.RELATIONSHIP_TO_CHILD, p.OCCUPATION,
                     NVL(p.STATUS, 'Active') AS PARENT_STATUS,
                     l.DISTRICT, l.AREA,
-                    (SELECT COUNT(*) FROM CHILD_PROFILE c WHERE c.PARENT_ID = p.USER_ID) AS CHILD_COUNT,
+                    (SELECT COUNT(DISTINCT c.CHILD_ID)
+                       FROM CHILD_PROFILE c
+                       JOIN CHILD_SERVICE_RECORD csr ON csr.CHILD_ID = c.CHILD_ID
+                       JOIN ORGANISATION_SERVICE os ON os.ORG_SER_ID = csr.ORG_SER_ID
+                      WHERE c.PARENT_ID = p.USER_ID
+                        AND os.ORG_ID = :orgId) AS CHILD_COUNT,
                     (SELECT COUNT(*)
                        FROM CHILD_SERVICE_RECORD csr
                        JOIN CHILD_PROFILE c ON c.CHILD_ID = csr.CHILD_ID
-                      WHERE c.PARENT_ID = p.USER_ID) AS ENROLLMENT_COUNT,
+                       JOIN ORGANISATION_SERVICE os ON os.ORG_SER_ID = csr.ORG_SER_ID
+                      WHERE c.PARENT_ID = p.USER_ID
+                        AND os.ORG_ID = :orgId) AS ENROLLMENT_COUNT,
                     (SELECT COUNT(*)
                        FROM PAYS py
-                      WHERE py.PARENT_ID = p.USER_ID) AS PAYMENT_COUNT,
+                       JOIN PAYMENT pay ON pay.PAYMENT_ID = py.PAYMENT_ID
+                       JOIN ORGANISATION_SERVICE os ON os.ORG_SER_ID = pay.ORG_SER_ID
+                      WHERE py.PARENT_ID = p.USER_ID
+                        AND os.ORG_ID = :orgId) AS PAYMENT_COUNT,
                     (SELECT COUNT(*)
                        FROM REFERRAL r
                        JOIN CHILD_PROFILE c ON c.CHILD_ID = r.CHILD_ID
-                      WHERE c.PARENT_ID = p.USER_ID) AS REFERRAL_COUNT
-               FROM PARENT p
+                      WHERE c.PARENT_ID = p.USER_ID
+                        AND (r.FROM_ORG_ID = :orgId OR r.TO_ORG_ID = :orgId)) AS REFERRAL_COUNT
+               FROM ORG_PARENTS op
+               JOIN PARENT p ON p.USER_ID = op.PARENT_ID
                JOIN APP_USER u ON u.USER_ID = p.USER_ID
                LEFT JOIN LOCATION l ON l.LOCATION_ID = p.LOCATION_ID
               ORDER BY u.NAME, u.USER_ID`,
-            [],
+            { orgId: ctx.ORG_ID },
             { outFormat: oracledb.OUT_FORMAT_OBJECT }
         );
 
@@ -405,8 +426,16 @@ app.get("/api/hr/:hrId/parents/:parentId", async (req, res) => {
                FROM PARENT p
                JOIN APP_USER u ON u.USER_ID = p.USER_ID
                LEFT JOIN LOCATION l ON l.LOCATION_ID = p.LOCATION_ID
-              WHERE p.USER_ID = :parentId`,
-            { parentId },
+              WHERE p.USER_ID = :parentId
+                AND EXISTS (
+                    SELECT 1
+                      FROM CHILD_PROFILE c
+                      JOIN CHILD_SERVICE_RECORD csr ON csr.CHILD_ID = c.CHILD_ID
+                      JOIN ORGANISATION_SERVICE os ON os.ORG_SER_ID = csr.ORG_SER_ID
+                     WHERE c.PARENT_ID = p.USER_ID
+                       AND os.ORG_ID = :orgId
+                )`,
+            { parentId, orgId: ctx.ORG_ID },
             { outFormat: oracledb.OUT_FORMAT_OBJECT }
         );
         if (!parentResult.rows.length) return res.status(404).json({ error: "Parent account not found." });
@@ -431,8 +460,15 @@ app.get("/api/hr/:hrId/parents/:parentId", async (req, res) => {
                     TO_CHAR(c.REGISTRATION_DATE, 'YYYY-MM-DD') AS REGISTRATION_DATE
                FROM CHILD_PROFILE c
               WHERE c.PARENT_ID = :parentId
+                AND EXISTS (
+                    SELECT 1
+                      FROM CHILD_SERVICE_RECORD csr
+                      JOIN ORGANISATION_SERVICE os ON os.ORG_SER_ID = csr.ORG_SER_ID
+                     WHERE csr.CHILD_ID = c.CHILD_ID
+                       AND os.ORG_ID = :orgId
+                )
               ORDER BY c.REGISTRATION_DATE, c.CHILD_ID`,
-            { parentId },
+            { parentId, orgId: ctx.ORG_ID },
             { outFormat: oracledb.OUT_FORMAT_OBJECT }
         );
 
@@ -446,14 +482,16 @@ app.get("/api/hr/:hrId/parents/:parentId", async (req, res) => {
                JOIN ORGANISATION_SERVICE os ON os.ORG_SER_ID = csr.ORG_SER_ID
                JOIN ORGANISATION o ON o.ORG_ID = os.ORG_ID
               WHERE c.PARENT_ID = :parentId
+                AND os.ORG_ID = :orgId
               ORDER BY o.NAME, os.SERVICE_NAME, csr.RECORD_ID`,
-            { parentId },
+            { parentId, orgId: ctx.ORG_ID },
             { outFormat: oracledb.OUT_FORMAT_OBJECT }
         );
 
         const paymentsResult = await connection.execute(
             `SELECT v.PAYMENT_ID, v.RECORD_ID, v.AMOUNT,
                     TO_CHAR(v.PAYMENT_DATE, 'YYYY-MM-DD') AS PAYMENT_DATE,
+                    TO_CHAR(v.REFUND_DATE, 'YYYY-MM-DD') AS REFUND_DATE,
                     v.METHOD, v.STATUS, v.SERVICE_NAME, v.ORG_ID,
                     o.NAME AS ORGANISATION_NAME
                FROM VW_PAYMENT_DETAILS v
@@ -476,8 +514,9 @@ app.get("/api/hr/:hrId/parents/:parentId", async (req, res) => {
                LEFT JOIN ORGANISATION fo ON fo.ORG_ID = r.FROM_ORG_ID
                LEFT JOIN ORGANISATION too ON too.ORG_ID = r.TO_ORG_ID
               WHERE c.PARENT_ID = :parentId
+                AND (r.FROM_ORG_ID = :orgId OR r.TO_ORG_ID = :orgId)
               ORDER BY r.REFERRAL_DATE DESC, r.REFERRAL_ID DESC`,
-            { parentId },
+            { parentId, orgId: ctx.ORG_ID },
             { outFormat: oracledb.OUT_FORMAT_OBJECT }
         );
 
@@ -700,7 +739,6 @@ app.put("/api/hr/:hrId/payments/:paymentId", async (req, res) => {
     const amount = Number(req.body?.amount);
     const statusText = cleanText(req.body?.status, 30) || "Pending";
     const method = cleanText(req.body?.method, 30) || null;
-    const paymentDate = cleanText(req.body?.paymentDate, 10) || null;
 
     const paymentStatuses = {
         PENDING: "Pending",
@@ -716,7 +754,6 @@ app.put("/api/hr/:hrId/payments/:paymentId", async (req, res) => {
     if (normalizedStatus === "Paid" && !method) {
         return res.status(400).json({ error: "Payment method is required when marking a payment as Paid." });
     }
-    if (paymentDate && !validDateText(paymentDate)) return res.status(400).json({ error: "Payment date is invalid." });
 
     let connection;
     try {
@@ -748,14 +785,13 @@ app.put("/api/hr/:hrId/payments/:paymentId", async (req, res) => {
             const storedAmount = Number(owned.rows[0].AMOUNT);
             await connection.execute(
                 `BEGIN
-                     PR_CONFIRM_PAYMENT(:paymentId, :orgId, :amount, :method, :paymentDate);
+                     PR_CONFIRM_PAYMENT(:paymentId, :orgId, :amount, :method);
                  END;`,
                 {
                     paymentId,
                     orgId: ctx.ORG_ID,
                     amount: storedAmount,
-                    method,
-                    paymentDate
+                    method
                 }
             );
         } else {
@@ -768,7 +804,7 @@ app.put("/api/hr/:hrId/payments/:paymentId", async (req, res) => {
         await connection.commit();
         res.json({
             message: normalizedStatus === "Paid"
-                ? "Payment verified successfully. The enrolled service is now active."
+                ? "Payment verified successfully. Today's date was recorded automatically and the enrolled service is now active."
                 : "Pending charge amount updated successfully."
         });
     } catch (err) {

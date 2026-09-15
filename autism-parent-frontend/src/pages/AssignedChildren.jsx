@@ -157,6 +157,9 @@ export default function AssignedChildren() {
   }, [children, query, status])
 
   const activeCount = children.filter((child) => String(child.ASSIGNMENT_STATUS || '').toUpperCase() === 'ACTIVE').length
+  const currentAssignmentCount = children.filter((child) =>
+    ['PENDING', 'ACTIVE'].includes(String(child.ASSIGNMENT_STATUS || '').toUpperCase())
+  ).length
   const pendingAssignments = children.filter((child) => String(child.ASSIGNMENT_STATUS || '').toUpperCase() === 'PENDING')
   const uniqueChildCount = new Set(children.map((child) => child.CHILD_ID)).size
 
@@ -204,7 +207,7 @@ export default function AssignedChildren() {
         </div>
         <div className="assigned-summary-card">
           <div className="assigned-summary-icon"><ClipboardList size={20} /></div>
-          <div><span>Assignments</span><strong>{loading ? '—' : children.length}</strong></div>
+          <div><span>Current assignments</span><strong>{loading ? '—' : currentAssignmentCount}</strong></div>
         </div>
         <div className="assigned-summary-card">
           <div className="assigned-summary-icon"><Activity size={20} /></div>
