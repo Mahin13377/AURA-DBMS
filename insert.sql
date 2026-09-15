@@ -828,9 +828,8 @@ COMMIT;
 COMMIT;
 PROMPT AURA sample data insertion finished.
 
--- The bulk section uses sequences. Create them only after the original
--- fixed-ID sample rows exist so every sequence starts above current data.
-@@sequences.sql
+
+
 
 SET SERVEROUTPUT ON
 SET DEFINE OFF
@@ -1081,8 +1080,7 @@ BEGIN
 END;
 /
 
--- Convert generated local test addresses into the login addresses used by
--- the staff directories. Re-running is safe because only .local rows change.
+
 UPDATE APP_USER
    SET EMAIL = SUBSTR(EMAIL, 1, INSTR(EMAIL, '@') - 1) ||
                CASE MOD(USER_ID, 2)
@@ -1103,17 +1101,6 @@ COMMIT;
 
 SET SERVEROUTPUT ON
 
--- ================================================================
--- Replaces the generic role-based names ("Bagerhat Admin",
--- "Bagerhat HR Officer", "Bagerhat Speech Therapist", etc.) on every
--- bulk-generated admin/HR/provider account with a realistic-looking
--- Bengali name, matched to their existing GENDER.
--- Only touches accounts identified by their email prefix
--- (admin%/hr%/provider%) -- the 5 original seed organisations'
--- real-named staff are never touched.
--- Deterministic: re-running always assigns the same name to the
--- same person (based on their USER_ID), so it's safe to re-run.
--- ================================================================
 DECLARE
     TYPE t_str_list IS TABLE OF VARCHAR2(30);
 
