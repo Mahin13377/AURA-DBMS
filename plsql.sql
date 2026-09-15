@@ -1,20 +1,27 @@
+-- KI KORE: Payment confirmation, provider response and parent cancellation procedures create kore.
+-- KOTHAI CALL HOY: install_dbms_features.sql install kore; hrRoutes.js, providerRoutes.js and parentRoutes.js use kore.
+-- BACKEND: PR_CONFIRM_PAYMENT(...), PR_PROVIDER_RESPOND_ASSIGNMENT(...), PR_CANCEL_SERVICE(...)
+
+
+
 SET SERVEROUTPUT ON
 SET DEFINE OFF
 
-///hr rputes e  751 line e call hoise
-/* Payment amount valid kina check kore
-Payment method deya ache kina check kore
-Payment-ta oi organisation-er kina check kore
-Payment status Verification Pending kina check kore
-Original charge amount change kora hocche kina check kore
-Provider service accept koreche kina check kore*/
+-- Called by the HR payment-confirmation route.
+-- Validates ownership, status, amount, method and the active provider assignment.
 
 CREATE OR REPLACE PROCEDURE PR_CONFIRM_PAYMENT (
+-- OBJECT: PR_CONFIRM_PAYMENT
+-- CALLED FROM: autism-parent-backend/routes/hrRoutes.js payment verification route.
+-- EXACT BACKEND CALL: PR_CONFIRM_PAYMENT(:paymentId, :orgId, :amount, :method);
+-- CHECKS: Positive amount, method, same organisation, Verification Pending status,
+--         unchanged charge amount and Active provider assignment.
+-- ACTION: PAYMENT status Paid, PAYMENT_DATE = SYSDATE, method save.
+-- RESULT: Related CHILD_SERVICE_RECORD Active hoy.
     p_payment_id       IN NUMBER,
     p_org_id           IN NUMBER,
     p_amount           IN NUMBER,
-    p_method           IN VARCHAR2,
-    p_payment_date     IN VARCHAR2 DEFAULT NULL
+    p_method           IN VARCHAR2
 )
 AUTHID DEFINER
 IS
@@ -69,10 +76,7 @@ BEGIN
     END IF;
 
     UPDATE PAYMENT
-       SET PAYMENT_DATE = CASE
-               WHEN p_payment_date IS NULL THEN NVL(PAYMENT_DATE, SYSDATE)
-               ELSE TO_DATE(p_payment_date, 'YYYY-MM-DD')
-           END,
+       SET PAYMENT_DATE = SYSDATE,
            METHOD = TRIM(p_method),
            STATUS = 'Paid'
      WHERE PAYMENT_ID = p_payment_id;
@@ -90,28 +94,19 @@ BEGIN
      );
 END PR_CONFIRM_PAYMENT;
 /
-/*Payment → Paid
-Payment date set kore
-Method save kore
-Related child service → Active
-*/
-////providerroutes e 206 line e call hoise
+-- Result: payment becomes Paid, the current date and method are saved,
+-- and the related child service becomes Active.
+-- Called by the provider assignment-response route.
 
-
-/*
-assignment decline korle
-Assignment → Declined
-Assignment → Active
-Check kore payment already paid kina
-Service-er fee thakle payment required kore
-Payment na thakle automatically:
-PAYMENT table-e payment create kore
-PAYS table-e parent/payment/service relation create kore
-Child service → Pending
-Payment lagbe na hole:
-Child service → Active
-*/
+-- Accepts or declines an assignment and creates a pending charge when required.
 CREATE OR REPLACE PROCEDURE PR_PROVIDER_RESPOND_ASSIGNMENT (
+-- OBJECT: PR_PROVIDER_RESPOND_ASSIGNMENT
+-- CALLED FROM: autism-parent-backend/routes/providerRoutes.js assignment response route.
+-- EXACT BACKEND CALL: PR_PROVIDER_RESPOND_ASSIGNMENT(:providerId, :assignmentId, :action, :paymentCreated, :paymentRequired);
+-- DECLINE: Assignment Declined kore.
+-- ACCEPT: Assignment Active kore and service fee/payment state check kore.
+-- PAYMENT NAI: PAYMENT and PAYS automatically create kore; child service Pending.
+-- PAYMENT LAGE NA/PAID: Child service Active kore.
     p_provider_id      IN NUMBER,
     p_assignment_id    IN NUMBER,
     p_action           IN VARCHAR2,
@@ -193,16 +188,19 @@ EXCEPTION
     WHEN NO_DATA_FOUND THEN
         RAISE_APPLICATION_ERROR(-20006, 'Assignment was not found for this active provider.');
 END PR_PROVIDER_RESPOND_ASSIGNMENT;
-/*Provider Accept → Payment nai → System automatically payment request banai → Parent payment korbe→  HR confirm korle service Active hobe
-*/
 /
-/*
-Service cancel → Assignment cancel → Payment cancel/Refund request
-*/
 
-////parentroutes e 933 number line 
+-- Cancelling a service closes its assignment and requests a refund when needed.
+
+-- Called by the parent service-cancellation route.
 
 CREATE OR REPLACE PROCEDURE PR_CANCEL_SERVICE (
+-- OBJECT: PR_CANCEL_SERVICE
+-- CALLED FROM: autism-parent-backend/routes/parentRoutes.js cancellation route.
+-- EXACT BACKEND CALL: PR_CANCEL_SERVICE(:parentId, :recordId, :cancelReason, :refundRequested);
+-- CHECKS: Service parent-er kina and already closed kina.
+-- ACTION: Service/assignment Cancelled; reason and cancellation date save.
+-- PAYMENT: Paid hole Refund Requested; unpaid pending charge hole Cancelled.
     p_parent_id        IN NUMBER,
     p_record_id        IN NUMBER,
     p_cancel_reason    IN VARCHAR2,
@@ -273,4 +271,3 @@ EXCEPTION
         RAISE_APPLICATION_ERROR(-20008, 'Service record was not found for this parent.');
 END PR_CANCEL_SERVICE;
 /
-

@@ -1,3 +1,10 @@
+-- KI KORE: Complete relational tables, primary keys and foreign keys create kore.
+-- KOTHAI CALL HOY: Backend theke call hoy na; fresh setup-e developer manually run kore.
+-- EXACT MANUAL CALL: @table_final.sql
+-- EXACT INTERNAL CALL: @@adt.sql
+
+
+
 SET SQLBLANKLINES ON
 SET DEFINE OFF
 
@@ -132,6 +139,7 @@ CREATE TABLE PAYMENT (
     ORG_SER_ID NUMBER(20) NOT NULL,
     AMOUNT NUMBER(10,2),
     PAYMENT_DATE DATE,
+    REFUND_DATE DATE,
     METHOD VARCHAR2(30),
     STATUS VARCHAR2(30),
     CONSTRAINT PAYMENT_PK

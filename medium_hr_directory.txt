@@ -1,140 +1,138 @@
-AURA-DBMS - ALL ORGANISATION MEDIUM-PERMISSION HR (with realistic names)
-==========================================================================================
-Total: 133 rows, sorted by organisation name.
-All bulk-generated accounts use password: Test@12345
+AURA-DBMS - MEDIUM-PERMISSION HR GENERATED FROM THIS DATABASE
+==============================================================
 
-ORGANISATION                                  HR NAME           LOGIN EMAIL             PASSWORD    EMP CODE  REFERRAL AUTH
---------------------------------------------  ----------------  ----------------------  ----------  --------  -------------
-Bagerhat Autism Care Center                   Ruma Rahman       hr9871@yahoo.com        Test@12345  E_000023  Restricted   
-Bagerhat Child Development Foundation         Belal Haque       hr9878@gmail.com        Test@12345  E_000030  Restricted   
-Bandarban Autism Care Center                  Rehana Bhuiyan    hr9885@yahoo.com        Test@12345  E_000037  Authorized   
-Bandarban Child Development Foundation        Mahbub Ahmed      hr9892@gmail.com        Test@12345  E_000044  Authorized   
-Barguna Autism Care Center                    Rahima Miah       hr9899@yahoo.com        Test@12345  E_000051  Restricted   
-Barguna Child Development Foundation          Golam Kazi        hr9906@gmail.com        Test@12345  E_000058  Restricted   
-Barishal Autism Care Center                   Israt Khan        hr9913@yahoo.com        Test@12345  E_000065  Authorized   
-Barishal Child Development Foundation         Rafiq Sarkar      hr9920@gmail.com        Test@12345  E_000072  Authorized   
-Bhola Autism Care Center                      Nargis Mondol     hr9927@yahoo.com        Test@12345  E_000079  Restricted   
-Bhola Child Development Foundation            Rashed Chowdhury  hr9934@gmail.com        Test@12345  E_000086  Restricted   
-Bogura Autism Care Center                     Roksana Molla     hr9941@yahoo.com        Test@12345  E_000093  Authorized   
-Bogura Child Development Foundation           Shamsul Pramanik  hr9948@gmail.com        Test@12345  E_000100  Authorized   
-Brahmanbaria Autism Care Center               Munira Uddin      hr9955@yahoo.com        Test@12345  E_000107  Restricted   
-Brahmanbaria Child Development Foundation     Jamal Talukder    hr9962@gmail.com        Test@12345  E_000114  Restricted   
-Chandpur Autism Care Center                   Shahnaz Hossain   hr9969@yahoo.com        Test@12345  E_000121  Authorized   
-Chandpur Child Development Foundation         Iqbal Alam        hr9976@gmail.com        Test@12345  E_000128  Authorized   
-Chapainawabganj Autism Care Center            Nazma Sheikh      hr9983@yahoo.com        Test@12345  E_000135  Restricted   
-Chapainawabganj Child Development Foundation  Sirajul Islam     hr9990@gmail.com        Test@12345  E_000142  Restricted   
-Chattogram Autism Care Center                 Taslima Karim     hr9997@yahoo.com        Test@12345  E_000149  Authorized   
-Chattogram Child Development Center           Imran Hossain     imran3957@gmail.com     I@5mH9#qR   E_000007  Authorized   
-Chattogram Child Development Foundation       Anwar Akter       hr10004@gmail.com       Test@12345  E_000156  Authorized   
-Chuadanga Autism Care Center                  Nurjahan Rahman   hr10011@yahoo.com       Test@12345  E_000163  Restricted   
-Chuadanga Child Development Foundation        Delwar Haque      hr10018@gmail.com       Test@12345  E_000170  Restricted   
-Cox's Bazar Autism Care Center                Sabina Bhuiyan    hr10025@yahoo.com       Test@12345  E_000177  Authorized   
-Cox's Bazar Child Development Foundation      Aslam Ahmed       hr10032@gmail.com       Test@12345  E_000184  Authorized   
-Cumilla Autism Care Center                    Rupa Miah         hr10039@yahoo.com       Test@12345  E_000191  Restricted   
-Cumilla Child Development Foundation          Mizanur Kazi      hr10046@gmail.com       Test@12345  E_000198  Restricted   
-Dhaka Autism Care Center                      Momtaz Khan       hr10053@yahoo.com       Test@12345  E_000205  Authorized   
-Dhaka Child Development Foundation            Shafiq Sarkar     hr10060@gmail.com       Test@12345  E_000212  Authorized   
-Dinajpur Autism Care Center                   Laila Mondol      hr10067@yahoo.com       Test@12345  E_000219  Restricted   
-Dinajpur Child Development Foundation         Rubel Chowdhury   hr10074@gmail.com       Test@12345  E_000226  Restricted   
-Faridpur Autism Care Center                   Shirin Molla      hr10081@yahoo.com       Test@12345  E_000233  Authorized   
-Faridpur Child Development Foundation         Faruk Pramanik    hr10088@gmail.com       Test@12345  E_000240  Authorized   
-Feni Autism Care Center                       Suraiya Uddin     hr10095@yahoo.com       Test@12345  E_000247  Restricted   
-Feni Child Development Foundation             Mostafa Talukder  hr10102@gmail.com       Test@12345  E_000254  Restricted   
-Gaibandha Autism Care Center                  Rina Hossain      hr10109@yahoo.com       Test@12345  E_000261  Authorized   
-Gaibandha Child Development Foundation        Kamrul Alam       hr10116@gmail.com       Test@12345  E_000268  Authorized   
-Gazipur Autism Care Center                    Rashida Sheikh    hr10123@yahoo.com       Test@12345  E_000275  Restricted   
-Gazipur Child Development Foundation          Aminul Islam      hr10130@gmail.com       Test@12345  E_000282  Restricted   
-Gopalganj Autism Care Center                  Anwara Karim      hr10137@yahoo.com       Test@12345  E_000289  Authorized   
-Gopalganj Child Development Foundation        Alamgir Akter     hr10144@gmail.com       Test@12345  E_000296  Authorized   
-Habiganj Autism Care Center                   Ruma Rahman       hr10151@yahoo.com       Test@12345  E_000303  Restricted   
-Habiganj Child Development Foundation         Belal Haque       hr10158@gmail.com       Test@12345  E_000310  Restricted   
-Hope Autism Center                            Fahim Rahman      fahim1723@gmail.com     F@6hR8#kP   E_000002  Authorized   
-Hope Autism Center                            Jannatul Ferdous  jannatul2846@gmail.com  J#7nF3@xL   E_000004  Authorized   
-Jamalpur Autism Care Center                   Rehana Bhuiyan    hr10165@yahoo.com       Test@12345  E_000317  Authorized   
-Jamalpur Child Development Foundation         Mahbub Ahmed      hr10172@gmail.com       Test@12345  E_000324  Authorized   
-Jashore Autism Care Center                    Rahima Miah       hr10179@yahoo.com       Test@12345  E_000331  Restricted   
-Jashore Child Development Foundation          Golam Kazi        hr10186@gmail.com       Test@12345  E_000338  Restricted   
-Jhalokati Autism Care Center                  Israt Khan        hr10193@yahoo.com       Test@12345  E_000345  Authorized   
-Jhalokati Child Development Foundation        Rafiq Sarkar      hr10200@gmail.com       Test@12345  E_000352  Authorized   
-Jhenaidah Autism Care Center                  Nargis Mondol     hr10207@yahoo.com       Test@12345  E_000359  Restricted   
-Jhenaidah Child Development Foundation        Rashed Chowdhury  hr10214@gmail.com       Test@12345  E_000366  Restricted   
-Joypurhat Autism Care Center                  Roksana Molla     hr10221@yahoo.com       Test@12345  E_000373  Authorized   
-Joypurhat Child Development Foundation        Shamsul Pramanik  hr10228@gmail.com       Test@12345  E_000380  Authorized   
-Khagrachhari Autism Care Center               Munira Uddin      hr10235@yahoo.com       Test@12345  E_000387  Restricted   
-Khagrachhari Child Development Foundation     Jamal Talukder    hr10242@gmail.com       Test@12345  E_000394  Restricted   
-Khulna Autism Care Center                     Shahnaz Hossain   hr10249@yahoo.com       Test@12345  E_000401  Authorized   
-Khulna Child Development Foundation           Iqbal Alam        hr10256@gmail.com       Test@12345  E_000408  Authorized   
-Khulna Inclusive Learning Center              Nabil Hasan       nabil.hasan@gmail.com   R4#vP8@q    E_000003  Authorized   
-Kishoreganj Autism Care Center                Nazma Sheikh      hr10263@yahoo.com       Test@12345  E_000415  Restricted   
-Kishoreganj Child Development Foundation      Sirajul Islam     hr10270@gmail.com       Test@12345  E_000422  Restricted   
-Kurigram Autism Care Center                   Taslima Karim     hr10277@yahoo.com       Test@12345  E_000429  Authorized   
-Kurigram Child Development Foundation         Anwar Akter       hr10284@gmail.com       Test@12345  E_000436  Authorized   
-Kushtia Autism Care Center                    Nurjahan Rahman   hr10291@yahoo.com       Test@12345  E_000443  Restricted   
-Kushtia Child Development Foundation          Delwar Haque      hr10298@gmail.com       Test@12345  E_000450  Restricted   
-Lakshmipur Autism Care Center                 Sabina Bhuiyan    hr10305@yahoo.com       Test@12345  E_000457  Authorized   
-Lakshmipur Child Development Foundation       Aslam Ahmed       hr10312@gmail.com       Test@12345  E_000464  Authorized   
-Lalmonirhat Autism Care Center                Rupa Miah         hr10319@yahoo.com       Test@12345  E_000471  Restricted   
-Lalmonirhat Child Development Foundation      Mizanur Kazi      hr10326@gmail.com       Test@12345  E_000478  Restricted   
-Madaripur Autism Care Center                  Momtaz Khan       hr10333@yahoo.com       Test@12345  E_000485  Authorized   
-Madaripur Child Development Foundation        Shafiq Sarkar     hr10340@gmail.com       Test@12345  E_000492  Authorized   
-Magura Autism Care Center                     Laila Mondol      hr10347@yahoo.com       Test@12345  E_000499  Restricted   
-Magura Child Development Foundation           Rubel Chowdhury   hr10354@gmail.com       Test@12345  E_000506  Restricted   
-Manikganj Autism Care Center                  Shirin Molla      hr10361@yahoo.com       Test@12345  E_000513  Authorized   
-Manikganj Child Development Foundation        Faruk Pramanik    hr10368@gmail.com       Test@12345  E_000520  Authorized   
-Meherpur Autism Care Center                   Suraiya Uddin     hr10375@yahoo.com       Test@12345  E_000527  Restricted   
-Meherpur Child Development Foundation         Mostafa Talukder  hr10382@gmail.com       Test@12345  E_000534  Restricted   
-Moulvibazar Autism Care Center                Rina Hossain      hr10389@yahoo.com       Test@12345  E_000541  Authorized   
-Moulvibazar Child Development Foundation      Kamrul Alam       hr10396@gmail.com       Test@12345  E_000548  Authorized   
-Munshiganj Autism Care Center                 Rashida Sheikh    hr10403@yahoo.com       Test@12345  E_000555  Restricted   
-Munshiganj Child Development Foundation       Aminul Islam      hr10410@gmail.com       Test@12345  E_000562  Restricted   
-Mymensingh Autism Care Center                 Anwara Karim      hr10417@yahoo.com       Test@12345  E_000569  Authorized   
-Mymensingh Child Development Foundation       Alamgir Akter     hr10424@gmail.com       Test@12345  E_000576  Authorized   
-Naogaon Autism Care Center                    Ruma Rahman       hr10431@yahoo.com       Test@12345  E_000583  Restricted   
-Naogaon Child Development Foundation          Belal Haque       hr10438@gmail.com       Test@12345  E_000590  Restricted   
-Narail Autism Care Center                     Rehana Bhuiyan    hr10445@yahoo.com       Test@12345  E_000597  Authorized   
-Narail Child Development Foundation           Mahbub Ahmed      hr10452@gmail.com       Test@12345  E_000604  Authorized   
-Narayanganj Autism Care Center                Rahima Miah       hr10459@yahoo.com       Test@12345  E_000611  Restricted   
-Narayanganj Child Development Foundation      Golam Kazi        hr10466@gmail.com       Test@12345  E_000618  Restricted   
-Narsingdi Autism Care Center                  Israt Khan        hr10473@yahoo.com       Test@12345  E_000625  Authorized   
-Narsingdi Child Development Foundation        Rafiq Sarkar      hr10480@gmail.com       Test@12345  E_000632  Authorized   
-Natore Autism Care Center                     Nargis Mondol     hr10487@yahoo.com       Test@12345  E_000639  Restricted   
-Natore Child Development Foundation           Rashed Chowdhury  hr10494@gmail.com       Test@12345  E_000646  Restricted   
-Netrokona Autism Care Center                  Roksana Molla     hr10501@yahoo.com       Test@12345  E_000653  Authorized   
-Netrokona Child Development Foundation        Shamsul Pramanik  hr10508@gmail.com       Test@12345  E_000660  Authorized   
-Nilphamari Autism Care Center                 Munira Uddin      hr10515@yahoo.com       Test@12345  E_000667  Restricted   
-Nilphamari Child Development Foundation       Jamal Talukder    hr10522@gmail.com       Test@12345  E_000674  Restricted   
-Noakhali Autism Care Center                   Shahnaz Hossain   hr10529@yahoo.com       Test@12345  E_000681  Authorized   
-Noakhali Child Development Foundation         Iqbal Alam        hr10536@gmail.com       Test@12345  E_000688  Authorized   
-Pabna Autism Care Center                      Nazma Sheikh      hr10543@yahoo.com       Test@12345  E_000695  Restricted   
-Pabna Child Development Foundation            Sirajul Islam     hr10550@gmail.com       Test@12345  E_000702  Restricted   
-Panchagarh Autism Care Center                 Taslima Karim     hr10557@yahoo.com       Test@12345  E_000709  Authorized   
-Panchagarh Child Development Foundation       Anwar Akter       hr10564@gmail.com       Test@12345  E_000716  Authorized   
-Patuakhali Autism Care Center                 Nurjahan Rahman   hr10571@yahoo.com       Test@12345  E_000723  Restricted   
-Patuakhali Child Development Foundation       Delwar Haque      hr10578@gmail.com       Test@12345  E_000730  Restricted   
-Pirojpur Autism Care Center                   Sabina Bhuiyan    hr10585@yahoo.com       Test@12345  E_000737  Authorized   
-Pirojpur Child Development Foundation         Aslam Ahmed       hr10592@gmail.com       Test@12345  E_000744  Authorized   
-Rajbari Autism Care Center                    Rupa Miah         hr10599@yahoo.com       Test@12345  E_000751  Restricted   
-Rajbari Child Development Foundation          Mizanur Kazi      hr10606@gmail.com       Test@12345  E_000758  Restricted   
-Rajshahi Autism Care Center                   Momtaz Khan       hr10613@yahoo.com       Test@12345  E_000765  Authorized   
-Rajshahi Child Development Foundation         Shafiq Sarkar     hr10620@gmail.com       Test@12345  E_000772  Authorized   
-Rangamati Autism Care Center                  Laila Mondol      hr10627@yahoo.com       Test@12345  E_000779  Restricted   
-Rangamati Child Development Foundation        Rubel Chowdhury   hr10634@gmail.com       Test@12345  E_000786  Restricted   
-Rangpur Autism Care Center                    Shirin Molla      hr10641@yahoo.com       Test@12345  E_000793  Authorized   
-Rangpur Child Development Foundation          Faruk Pramanik    hr10648@gmail.com       Test@12345  E_000800  Authorized   
-Satkhira Autism Care Center                   Suraiya Uddin     hr10655@yahoo.com       Test@12345  E_000807  Restricted   
-Satkhira Child Development Foundation         Mostafa Talukder  hr10662@gmail.com       Test@12345  E_000814  Restricted   
-Shariatpur Autism Care Center                 Rina Hossain      hr10669@yahoo.com       Test@12345  E_000821  Authorized   
-Shariatpur Child Development Foundation       Kamrul Alam       hr10676@gmail.com       Test@12345  E_000828  Authorized   
-Sherpur Autism Care Center                    Rashida Sheikh    hr10683@yahoo.com       Test@12345  E_000835  Restricted   
-Sherpur Child Development Foundation          Aminul Islam      hr10690@gmail.com       Test@12345  E_000842  Restricted   
-Sirajganj Autism Care Center                  Anwara Karim      hr10697@yahoo.com       Test@12345  E_000849  Authorized   
-Sirajganj Child Development Foundation        Alamgir Akter     hr10704@gmail.com       Test@12345  E_000856  Authorized   
-Sunamganj Autism Care Center                  Ruma Rahman       hr10711@yahoo.com       Test@12345  E_000863  Restricted   
-Sunamganj Child Development Foundation        Belal Haque       hr10718@gmail.com       Test@12345  E_000870  Restricted   
-Sylhet Autism Care Center                     Rehana Bhuiyan    hr10725@yahoo.com       Test@12345  E_000877  Authorized   
-Sylhet Child Development Foundation           Mahbub Ahmed      hr10732@gmail.com       Test@12345  E_000884  Authorized   
-Sylhet Child Support Center                   Adnan Karim       adnan.karim@gmail.com   Y6#kM3@r    E_000009  Authorized   
-Tangail Autism Care Center                    Rahima Miah       hr10739@yahoo.com       Test@12345  E_000891  Restricted   
-Tangail Child Development Foundation          Golam Kazi        hr10746@gmail.com       Test@12345  E_000898  Restricted   
-Thakurgaon Autism Care Center                 Israt Khan        hr10753@yahoo.com       Test@12345  E_000905  Authorized   
-Thakurgaon Child Development Foundation       Rafiq Sarkar      hr10760@gmail.com       Test@12345  E_000912  Authorized   
+ORGANISATION                                  STAFF_NAME               LOGIN_EMAIL                            LOGIN_PASSWORD   ACCOUNT_ID PERMISSION_L REFERRAL_AUTHORITY
+--------------------------------------------- ------------------------ -------------------------------------- --------------- ----------- ------------ ------------------
+Bagerhat Autism Care Center                   Shamsul Pramanik         hr9868@gmail.com                       Test@12345             9868 Medium       Restricted
+Bagerhat Child Development Foundation         Munira Uddin             hr9875@yahoo.com                       Test@12345             9875 Medium       Restricted
+Bandarban Autism Care Center                  Jamal Talukder           hr9882@gmail.com                       Test@12345             9882 Medium       Authorized
+Bandarban Child Development Foundation        Shahnaz Hossain          hr9889@yahoo.com                       Test@12345             9889 Medium       Authorized
+Barguna Autism Care Center                    Iqbal Alam               hr9896@gmail.com                       Test@12345             9896 Medium       Restricted
+Barguna Child Development Foundation          Nazma Sheikh             hr9903@yahoo.com                       Test@12345             9903 Medium       Restricted
+Barishal Autism Care Center                   Sirajul Islam            hr9910@gmail.com                       Test@12345             9910 Medium       Authorized
+Barishal Child Development Foundation         Taslima Karim            hr9917@yahoo.com                       Test@12345             9917 Medium       Authorized
+Bhola Autism Care Center                      Anwar Akter              hr9924@gmail.com                       Test@12345             9924 Medium       Restricted
+Bhola Child Development Foundation            Nurjahan Rahman          hr9931@yahoo.com                       Test@12345             9931 Medium       Restricted
+Bogura Autism Care Center                     Delwar Haque             hr9938@gmail.com                       Test@12345             9938 Medium       Authorized
+Bogura Child Development Foundation           Sabina Bhuiyan           hr9945@yahoo.com                       Test@12345             9945 Medium       Authorized
+Brahmanbaria Autism Care Center               Aslam Ahmed              hr9952@gmail.com                       Test@12345             9952 Medium       Restricted
+Brahmanbaria Child Development Foundation     Rupa Miah                hr9959@yahoo.com                       Test@12345             9959 Medium       Restricted
+Chandpur Autism Care Center                   Mizanur Kazi             hr9966@gmail.com                       Test@12345             9966 Medium       Authorized
+Chandpur Child Development Foundation         Momtaz Khan              hr9973@yahoo.com                       Test@12345             9973 Medium       Authorized
+Chapainawabganj Autism Care Center            Shafiq Sarkar            hr9980@gmail.com                       Test@12345             9980 Medium       Restricted
+Chapainawabganj Child Development Foundation  Laila Mondol             hr9987@yahoo.com                       Test@12345             9987 Medium       Restricted
+Chattogram Autism Care Center                 Rubel Chowdhury          hr9994@gmail.com                       Test@12345             9994 Medium       Authorized
+Chattogram Child Development Center           Imran Hossain            imran3957@gmail.com                    I@5mH9#qR              3957 Medium       Authorized
+Chattogram Child Development Foundation       Shirin Molla             hr10001@yahoo.com                      Test@12345            10001 Medium       Authorized
+Chuadanga Autism Care Center                  Faruk Pramanik           hr10008@gmail.com                      Test@12345            10008 Medium       Restricted
+Chuadanga Child Development Foundation        Suraiya Uddin            hr10015@yahoo.com                      Test@12345            10015 Medium       Restricted
+Cox's Bazar Autism Care Center                Mostafa Talukder         hr10022@gmail.com                      Test@12345            10022 Medium       Authorized
+Cox's Bazar Child Development Foundation      Rina Hossain             hr10029@yahoo.com                      Test@12345            10029 Medium       Authorized
+Cumilla Autism Care Center                    Kamrul Alam              hr10036@gmail.com                      Test@12345            10036 Medium       Restricted
+Cumilla Child Development Foundation          Rashida Sheikh           hr10043@yahoo.com                      Test@12345            10043 Medium       Restricted
+Dhaka Autism Care Center                      Aminul Islam             hr10050@gmail.com                      Test@12345            10050 Medium       Authorized
+Dhaka Child Development Foundation            Anwara Karim             hr10057@yahoo.com                      Test@12345            10057 Medium       Authorized
+Dinajpur Autism Care Center                   Alamgir Akter            hr10064@gmail.com                      Test@12345            10064 Medium       Restricted
+Dinajpur Child Development Foundation         Ruma Rahman              hr10071@yahoo.com                      Test@12345            10071 Medium       Restricted
+Faridpur Autism Care Center                   Belal Haque              hr10078@gmail.com                      Test@12345            10078 Medium       Authorized
+Faridpur Child Development Foundation         Rehana Bhuiyan           hr10085@yahoo.com                      Test@12345            10085 Medium       Authorized
+Feni Autism Care Center                       Mahbub Ahmed             hr10092@gmail.com                      Test@12345            10092 Medium       Restricted
+Feni Child Development Foundation             Rahima Miah              hr10099@yahoo.com                      Test@12345            10099 Medium       Restricted
+Gaibandha Autism Care Center                  Golam Kazi               hr10106@gmail.com                      Test@12345            10106 Medium       Authorized
+Gaibandha Child Development Foundation        Israt Khan               hr10113@yahoo.com                      Test@12345            10113 Medium       Authorized
+Gazipur Autism Care Center                    Rafiq Sarkar             hr10120@gmail.com                      Test@12345            10120 Medium       Restricted
+Gazipur Child Development Foundation          Nargis Mondol            hr10127@yahoo.com                      Test@12345            10127 Medium       Restricted
+Gopalganj Autism Care Center                  Rashed Chowdhury         hr10134@gmail.com                      Test@12345            10134 Medium       Authorized
+Gopalganj Child Development Foundation        Roksana Molla            hr10141@yahoo.com                      Test@12345            10141 Medium       Authorized
+Habiganj Autism Care Center                   Shamsul Pramanik         hr10148@gmail.com                      Test@12345            10148 Medium       Restricted
+Habiganj Child Development Foundation         Munira Uddin             hr10155@yahoo.com                      Test@12345            10155 Medium       Restricted
+Hope Autism Center                            Fahim Rahman             fahim1723@gmail.com                    F@6hR8#kP              1723 Medium       Authorized
+Hope Autism Center                            Jannatul Ferdous         jannatul2846@gmail.com                 J#7nF3@xL              2846 Medium       Authorized
+Jamalpur Autism Care Center                   Jamal Talukder           hr10162@gmail.com                      Test@12345            10162 Medium       Authorized
+Jamalpur Child Development Foundation         Shahnaz Hossain          hr10169@yahoo.com                      Test@12345            10169 Medium       Authorized
+Jashore Autism Care Center                    Iqbal Alam               hr10176@gmail.com                      Test@12345            10176 Medium       Restricted
+Jashore Child Development Foundation          Nazma Sheikh             hr10183@yahoo.com                      Test@12345            10183 Medium       Restricted
+Jhalokati Autism Care Center                  Sirajul Islam            hr10190@gmail.com                      Test@12345            10190 Medium       Authorized
+Jhalokati Child Development Foundation        Taslima Karim            hr10197@yahoo.com                      Test@12345            10197 Medium       Authorized
+Jhenaidah Autism Care Center                  Anwar Akter              hr10204@gmail.com                      Test@12345            10204 Medium       Restricted
+Jhenaidah Child Development Foundation        Nurjahan Rahman          hr10211@yahoo.com                      Test@12345            10211 Medium       Restricted
+Joypurhat Autism Care Center                  Delwar Haque             hr10218@gmail.com                      Test@12345            10218 Medium       Authorized
+Joypurhat Child Development Foundation        Sabina Bhuiyan           hr10225@yahoo.com                      Test@12345            10225 Medium       Authorized
+Khagrachhari Autism Care Center               Aslam Ahmed              hr10232@gmail.com                      Test@12345            10232 Medium       Restricted
+Khagrachhari Child Development Foundation     Rupa Miah                hr10239@yahoo.com                      Test@12345            10239 Medium       Restricted
+Khulna Autism Care Center                     Mizanur Kazi             hr10246@gmail.com                      Test@12345            10246 Medium       Authorized
+Khulna Child Development Foundation           Momtaz Khan              hr10253@yahoo.com                      Test@12345            10253 Medium       Authorized
+Khulna Inclusive Learning Center              Nabil Hasan              nabil.hasan@gmail.com                  R4#vP8@q               2468 Medium       Authorized
+Kishoreganj Autism Care Center                Shafiq Sarkar            hr10260@gmail.com                      Test@12345            10260 Medium       Restricted
+Kishoreganj Child Development Foundation      Laila Mondol             hr10267@yahoo.com                      Test@12345            10267 Medium       Restricted
+Kurigram Autism Care Center                   Rubel Chowdhury          hr10274@gmail.com                      Test@12345            10274 Medium       Authorized
+Kurigram Child Development Foundation         Shirin Molla             hr10281@yahoo.com                      Test@12345            10281 Medium       Authorized
+Kushtia Autism Care Center                    Faruk Pramanik           hr10288@gmail.com                      Test@12345            10288 Medium       Restricted
+Kushtia Child Development Foundation          Suraiya Uddin            hr10295@yahoo.com                      Test@12345            10295 Medium       Restricted
+Lakshmipur Autism Care Center                 Mostafa Talukder         hr10302@gmail.com                      Test@12345            10302 Medium       Authorized
+Lakshmipur Child Development Foundation       Rina Hossain             hr10309@yahoo.com                      Test@12345            10309 Medium       Authorized
+Lalmonirhat Autism Care Center                Kamrul Alam              hr10316@gmail.com                      Test@12345            10316 Medium       Restricted
+Lalmonirhat Child Development Foundation      Rashida Sheikh           hr10323@yahoo.com                      Test@12345            10323 Medium       Restricted
+Madaripur Autism Care Center                  Aminul Islam             hr10330@gmail.com                      Test@12345            10330 Medium       Authorized
+Madaripur Child Development Foundation        Anwara Karim             hr10337@yahoo.com                      Test@12345            10337 Medium       Authorized
+Magura Autism Care Center                     Alamgir Akter            hr10344@gmail.com                      Test@12345            10344 Medium       Restricted
+Magura Child Development Foundation           Ruma Rahman              hr10351@yahoo.com                      Test@12345            10351 Medium       Restricted
+Manikganj Autism Care Center                  Belal Haque              hr10358@gmail.com                      Test@12345            10358 Medium       Authorized
+Manikganj Child Development Foundation        Rehana Bhuiyan           hr10365@yahoo.com                      Test@12345            10365 Medium       Authorized
+Meherpur Autism Care Center                   Mahbub Ahmed             hr10372@gmail.com                      Test@12345            10372 Medium       Restricted
+Meherpur Child Development Foundation         Rahima Miah              hr10379@yahoo.com                      Test@12345            10379 Medium       Restricted
+Moulvibazar Autism Care Center                Golam Kazi               hr10386@gmail.com                      Test@12345            10386 Medium       Authorized
+Moulvibazar Child Development Foundation      Israt Khan               hr10393@yahoo.com                      Test@12345            10393 Medium       Authorized
+Munshiganj Autism Care Center                 Rafiq Sarkar             hr10400@gmail.com                      Test@12345            10400 Medium       Restricted
+Munshiganj Child Development Foundation       Nargis Mondol            hr10407@yahoo.com                      Test@12345            10407 Medium       Restricted
+Mymensingh Autism Care Center                 Rashed Chowdhury         hr10414@gmail.com                      Test@12345            10414 Medium       Authorized
+Mymensingh Child Development Foundation       Roksana Molla            hr10421@yahoo.com                      Test@12345            10421 Medium       Authorized
+Naogaon Autism Care Center                    Shamsul Pramanik         hr10428@gmail.com                      Test@12345            10428 Medium       Restricted
+Naogaon Child Development Foundation          Munira Uddin             hr10435@yahoo.com                      Test@12345            10435 Medium       Restricted
+Narail Autism Care Center                     Jamal Talukder           hr10442@gmail.com                      Test@12345            10442 Medium       Authorized
+Narail Child Development Foundation           Shahnaz Hossain          hr10449@yahoo.com                      Test@12345            10449 Medium       Authorized
+Narayanganj Autism Care Center                Iqbal Alam               hr10456@gmail.com                      Test@12345            10456 Medium       Restricted
+Narayanganj Child Development Foundation      Nazma Sheikh             hr10463@yahoo.com                      Test@12345            10463 Medium       Restricted
+Narsingdi Autism Care Center                  Sirajul Islam            hr10470@gmail.com                      Test@12345            10470 Medium       Authorized
+Narsingdi Child Development Foundation        Taslima Karim            hr10477@yahoo.com                      Test@12345            10477 Medium       Authorized
+Natore Autism Care Center                     Anwar Akter              hr10484@gmail.com                      Test@12345            10484 Medium       Restricted
+Natore Child Development Foundation           Nurjahan Rahman          hr10491@yahoo.com                      Test@12345            10491 Medium       Restricted
+Netrokona Autism Care Center                  Delwar Haque             hr10498@gmail.com                      Test@12345            10498 Medium       Authorized
+Netrokona Child Development Foundation        Sabina Bhuiyan           hr10505@yahoo.com                      Test@12345            10505 Medium       Authorized
+Nilphamari Autism Care Center                 Aslam Ahmed              hr10512@gmail.com                      Test@12345            10512 Medium       Restricted
+Nilphamari Child Development Foundation       Rupa Miah                hr10519@yahoo.com                      Test@12345            10519 Medium       Restricted
+Noakhali Autism Care Center                   Mizanur Kazi             hr10526@gmail.com                      Test@12345            10526 Medium       Authorized
+Noakhali Child Development Foundation         Momtaz Khan              hr10533@yahoo.com                      Test@12345            10533 Medium       Authorized
+Pabna Autism Care Center                      Shafiq Sarkar            hr10540@gmail.com                      Test@12345            10540 Medium       Restricted
+Pabna Child Development Foundation            Laila Mondol             hr10547@yahoo.com                      Test@12345            10547 Medium       Restricted
+Panchagarh Autism Care Center                 Rubel Chowdhury          hr10554@gmail.com                      Test@12345            10554 Medium       Authorized
+Panchagarh Child Development Foundation       Shirin Molla             hr10561@yahoo.com                      Test@12345            10561 Medium       Authorized
+Patuakhali Autism Care Center                 Faruk Pramanik           hr10568@gmail.com                      Test@12345            10568 Medium       Restricted
+Patuakhali Child Development Foundation       Suraiya Uddin            hr10575@yahoo.com                      Test@12345            10575 Medium       Restricted
+Pirojpur Autism Care Center                   Mostafa Talukder         hr10582@gmail.com                      Test@12345            10582 Medium       Authorized
+Pirojpur Child Development Foundation         Rina Hossain             hr10589@yahoo.com                      Test@12345            10589 Medium       Authorized
+Rajbari Autism Care Center                    Kamrul Alam              hr10596@gmail.com                      Test@12345            10596 Medium       Restricted
+Rajbari Child Development Foundation          Rashida Sheikh           hr10603@yahoo.com                      Test@12345            10603 Medium       Restricted
+Rajshahi Autism Care Center                   Aminul Islam             hr10610@gmail.com                      Test@12345            10610 Medium       Authorized
+Rajshahi Child Development Foundation         Anwara Karim             hr10617@yahoo.com                      Test@12345            10617 Medium       Authorized
+Rangamati Autism Care Center                  Alamgir Akter            hr10624@gmail.com                      Test@12345            10624 Medium       Restricted
+Rangamati Child Development Foundation        Ruma Rahman              hr10631@yahoo.com                      Test@12345            10631 Medium       Restricted
+Rangpur Autism Care Center                    Belal Haque              hr10638@gmail.com                      Test@12345            10638 Medium       Authorized
+Rangpur Child Development Foundation          Rehana Bhuiyan           hr10645@yahoo.com                      Test@12345            10645 Medium       Authorized
+Satkhira Autism Care Center                   Mahbub Ahmed             hr10652@gmail.com                      Test@12345            10652 Medium       Restricted
+Satkhira Child Development Foundation         Rahima Miah              hr10659@yahoo.com                      Test@12345            10659 Medium       Restricted
+Shariatpur Autism Care Center                 Golam Kazi               hr10666@gmail.com                      Test@12345            10666 Medium       Authorized
+Shariatpur Child Development Foundation       Israt Khan               hr10673@yahoo.com                      Test@12345            10673 Medium       Authorized
+Sherpur Autism Care Center                    Rafiq Sarkar             hr10680@gmail.com                      Test@12345            10680 Medium       Restricted
+Sherpur Child Development Foundation          Nargis Mondol            hr10687@yahoo.com                      Test@12345            10687 Medium       Restricted
+Sirajganj Autism Care Center                  Rashed Chowdhury         hr10694@gmail.com                      Test@12345            10694 Medium       Authorized
+Sirajganj Child Development Foundation        Roksana Molla            hr10701@yahoo.com                      Test@12345            10701 Medium       Authorized
+Sunamganj Autism Care Center                  Shamsul Pramanik         hr10708@gmail.com                      Test@12345            10708 Medium       Restricted
+Sunamganj Child Development Foundation        Munira Uddin             hr10715@yahoo.com                      Test@12345            10715 Medium       Restricted
+Sylhet Autism Care Center                     Jamal Talukder           hr10722@gmail.com                      Test@12345            10722 Medium       Authorized
+Sylhet Child Development Foundation           Shahnaz Hossain          hr10729@yahoo.com                      Test@12345            10729 Medium       Authorized
+Sylhet Child Support Center                   Adnan Karim              adnan.karim@gmail.com                  Y6#kM3@r               4680 Medium       Authorized
+Tangail Autism Care Center                    Iqbal Alam               hr10736@gmail.com                      Test@12345            10736 Medium       Restricted
+Tangail Child Development Foundation          Nazma Sheikh             hr10743@yahoo.com                      Test@12345            10743 Medium       Restricted
+Thakurgaon Autism Care Center                 Sirajul Islam            hr10750@gmail.com                      Test@12345            10750 Medium       Authorized
+Thakurgaon Child Development Foundation       Taslima Karim            hr10757@yahoo.com                      Test@12345            10757 Medium       Authorized

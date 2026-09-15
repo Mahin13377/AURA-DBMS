@@ -1,8 +1,17 @@
+-- ================================================================
+-- FILE: subquery.sql
+-- KI KORE: Nested subquery, IN, ANY, ALL, EXISTS and NOT EXISTS project examples dey.
+-- KOTHAI CALL HOY: Backend theke call hoy na; developer manually run kore.
+-- EXACT CALL LINE: @subquery.sql
+-- KOKHON RUN KORBE: Lab demonstration, viva ba query practice-er somoy.
+-- NOTE: SQLPlus-safe -- comments use kora hoyeche.
+-- ================================================================
+
 SET LINESIZE 220
 SET PAGESIZE 100
 SET DEFINE OFF
 
- ////Service capacity and Occupied slots
+-- Service capacity and occupied slots
 
 
 SELECT os.ORG_SER_ID,
@@ -15,7 +24,7 @@ SELECT os.ORG_SER_ID,
   FROM ORGANISATION_SERVICE os
  ORDER BY os.ORG_SER_ID;
 
-/////// children with a live or completed service journey
+-- Children with a live or completed service journey
 
 SELECT c.CHILD_ID, c.NAME
   FROM CHILD_PROFILE c
@@ -27,7 +36,7 @@ SELECT c.CHILD_ID, c.NAME
  )
  ORDER BY c.CHILD_ID;
 
-///////  Correlated MAX subquery: latest provider assignment for every record
+-- Correlated MAX subquery: latest provider assignment for every record
 
 SELECT sa.ASSIGNMENT_ID,
        sa.RECORD_ID,
@@ -41,7 +50,7 @@ SELECT sa.ASSIGNMENT_ID,
  )
  ORDER BY sa.RECORD_ID;
 
-////  NOT EXISTS subquery: organisation services with no open enrollment
+-- NOT EXISTS subquery: organisation services with no open enrollment
 SELECT os.ORG_SER_ID,
        os.SERVICE_NAME,
        os.CAPACITY
@@ -54,7 +63,7 @@ SELECT os.ORG_SER_ID,
  )
  ORDER BY os.ORG_SER_ID;
 
-/////abstract data table
+-- Abstract data type attributes
 SELECT
     c.CHILD_ID,
     c.NAME,

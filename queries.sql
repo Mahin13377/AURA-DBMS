@@ -1,3 +1,12 @@
+-- ================================================================
+-- FILE: queries.sql
+-- KI KORE: Project data and installed DBMS objects inspect/test korar reusable SELECT queries rakhe.
+-- KOTHAI CALL HOY: Backend theke call hoy na; developer manually run kore.
+-- EXACT CALL LINE: @queries.sql
+-- KOKHON RUN KORBE: Data check, demonstration, viva ba report verification-er somoy.
+-- NOTE: SQLPlus-safe -- comments use kora hoyeche.
+-- ================================================================
+
 SELECT * FROM LOCATION;
 
 SELECT * FROM APP_USER;
@@ -220,7 +229,7 @@ SET LINESIZE 240
 SET PAGESIZE 200
 SET DEFINE OFF
 
-                                             ////  CONNECTED USER 
+PROMPT ===== CONNECTED USER =====
 SELECT USER AS CONNECTED_USER FROM DUAL;
 
 
@@ -239,7 +248,7 @@ SELECT OBJECT_NAME, OBJECT_TYPE, STATUS
  )
  ORDER BY OBJECT_TYPE, OBJECT_NAME;
 
-                                                      ///// SEQUENCES
+PROMPT ===== SEQUENCES =====
 SELECT SEQUENCE_NAME, INCREMENT_BY, LAST_NUMBER
   FROM USER_SEQUENCES
  WHERE SEQUENCE_NAME IN (
@@ -250,14 +259,13 @@ SELECT SEQUENCE_NAME, INCREMENT_BY, LAST_NUMBER
  )
  ORDER BY SEQUENCE_NAME;
 
-                                                       ////  Constraint 
-CHECK CONSTRAINTS =====
+PROMPT ===== CHECK CONSTRAINTS =====
 SELECT TABLE_NAME, CONSTRAINT_NAME, STATUS, VALIDATED
   FROM USER_CONSTRAINTS
  WHERE CONSTRAINT_NAME LIKE 'CK!_%' ESCAPE '!'
  ORDER BY TABLE_NAME, CONSTRAINT_NAME;
 
-                                                        ///////  PERFORMANCE INDEXES 
+PROMPT ===== PERFORMANCE INDEXES =====
 SELECT INDEX_NAME, TABLE_NAME, STATUS, UNIQUENESS
   FROM USER_INDEXES
  WHERE INDEX_NAME IN (
@@ -268,7 +276,7 @@ SELECT INDEX_NAME, TABLE_NAME, STATUS, UNIQUENESS
  )
  ORDER BY TABLE_NAME, INDEX_NAME;
 
-                                                             ///////  STORED FUNCTION TESTS 
+PROMPT ===== STORED FUNCTION TESTS =====
 SELECT os.ORG_SER_ID, os.SERVICE_NAME,
        FN_AVAILABLE_SLOTS(os.ORG_SER_ID) AS AVAILABLE_SLOTS
   FROM ORGANISATION_SERVICE os
@@ -279,7 +287,7 @@ SELECT csr.RECORD_ID, csr.PROGRESS_LEVEL,
   FROM CHILD_SERVICE_RECORD csr
  WHERE ROWNUM <= 10;
 
-                                                            /////////// LIVE VIEW TESTS 
+PROMPT ===== LIVE VIEW TESTS =====
 SELECT ORG_SER_ID, SERVICE_NAME, OPEN_ENROLLMENTS, AVAILABLE_SLOTS
   FROM VW_SERVICE_AVAILABILITY
  WHERE ROWNUM <= 10;
@@ -298,7 +306,7 @@ SELECT RECORD_ID, SESSION_COUNT, PRESENT_COUNT, ABSENT_COUNT, LATE_COUNT,
   FROM VW_ATTENDANCE_SUMMARY
  WHERE ROWNUM <= 10;
 
-                                                   /////////////////  GROUP FUNCTION / GROUP BY / HAVING
+PROMPT ===== GROUP FUNCTION / GROUP BY / HAVING =====
 SELECT * FROM VW_SERVICE_CAPACITY_ALERT WHERE ROWNUM <= 10;
 SELECT * FROM VW_MONTHLY_PAYMENT_SUMMARY WHERE ROWNUM <= 10;
 SELECT * FROM VW_SERVICE_ATTENDANCE_REPORT WHERE ROWNUM <= 10;
@@ -318,13 +326,128 @@ SELECT NAME, TYPE, LINE, POSITION, TEXT
  )
  ORDER BY NAME, SEQUENCE;
 
-                                /////////ALL INVALID OBJECTS 
+PROMPT ===== ALL INVALID OBJECTS =====
 SELECT OBJECT_NAME, OBJECT_TYPE, STATUS
   FROM USER_OBJECTS
  WHERE STATUS <> 'VALID'
  ORDER BY OBJECT_TYPE, OBJECT_NAME;
 
 
+
+-- COMMON TABLE EXPRESSIONS (CTE) USING THE WITH CLAUSE
+-- KI KORE: Complex query-ke named temporary result set-e vag kore readable kore.
+-- KOTHAI CALL HOY: Ei 3-ti demonstration query developer SQLPlus-e manually run kore.
+-- LIVE PROJECT CALL: autism-parent-backend/routes/hrRoutes.js
+-- BACKEND: const result = await connection.execute(
+-- LIVE ROUTE: GET /api/hr/:hrId/parents
+
+
+-- CTE 1: ORGANISATION-WISE PARENT AND ENROLLMENT SUMMARY --
+
+-- Prothome ORGANISATION_ENROLLMENTS CTE organisation-wise request count toiri kore.
+-- Tarpor main SELECT organisation name-er sathe summary display kore.
+
+
+WITH ORGANISATION_ENROLLMENTS AS (
+    SELECT
+        os.ORG_ID,
+        COUNT(csr.RECORD_ID) AS TOTAL_ENROLLMENTS,
+        COUNT(DISTINCT c.PARENT_ID) AS TOTAL_PARENTS,
+        SUM(CASE
+                WHEN UPPER(NVL(csr.STATUS, 'Pending')) = 'PENDING' THEN 1
+                ELSE 0
+            END) AS PENDING_ENROLLMENTS,
+        SUM(CASE
+                WHEN UPPER(NVL(csr.STATUS, 'Pending')) = 'ACTIVE' THEN 1
+                ELSE 0
+            END) AS ACTIVE_ENROLLMENTS
+    FROM ORGANISATION_SERVICE os
+    LEFT JOIN CHILD_SERVICE_RECORD csr ON csr.ORG_SER_ID = os.ORG_SER_ID
+    LEFT JOIN CHILD_PROFILE c ON c.CHILD_ID = csr.CHILD_ID
+    GROUP BY os.ORG_ID
+)
+SELECT
+    o.ORG_ID,
+    o.NAME AS ORGANISATION_NAME,
+    NVL(oe.TOTAL_PARENTS, 0) AS TOTAL_PARENTS,
+    NVL(oe.TOTAL_ENROLLMENTS, 0) AS TOTAL_ENROLLMENTS,
+    NVL(oe.PENDING_ENROLLMENTS, 0) AS PENDING_ENROLLMENTS,
+    NVL(oe.ACTIVE_ENROLLMENTS, 0) AS ACTIVE_ENROLLMENTS
+FROM ORGANISATION o
+LEFT JOIN ORGANISATION_ENROLLMENTS oe ON oe.ORG_ID = o.ORG_ID
+ORDER BY o.NAME;
+
+
+  --CTE 2: PROVIDER WORKLOAD SUMMARY --
+
+-- PROVIDER_WORKLOAD CTE prottek provider-er assignment count calculate kore.
+-- Main SELECT provider, organisation, specialization ebong workload dekhay.
+WITH PROVIDER_WORKLOAD AS (
+    SELECT
+        sp.PROVIDER_ID,
+        e.ORG_ID,
+        COUNT(sa.ASSIGNMENT_ID) AS TOTAL_ASSIGNMENTS,
+        SUM(CASE
+                WHEN UPPER(NVL(sa.STATUS, 'Pending')) = 'ACTIVE' THEN 1
+                ELSE 0
+            END) AS ACTIVE_ASSIGNMENTS,
+        SUM(CASE
+                WHEN UPPER(NVL(sa.STATUS, 'Pending')) = 'PENDING' THEN 1
+                ELSE 0
+            END) AS PENDING_ASSIGNMENTS
+    FROM SERVICE_PROVIDER sp
+    JOIN EMPLOYEE e ON e.EMPLOYEE_ID = sp.PROVIDER_ID
+    LEFT JOIN SERVICE_ASSIGNMENT sa ON sa.PROVIDER_ID = sp.PROVIDER_ID
+    GROUP BY sp.PROVIDER_ID, e.ORG_ID
+)
+SELECT
+    pw.PROVIDER_ID,
+    u.NAME AS PROVIDER_NAME,
+    o.NAME AS ORGANISATION_NAME,
+    sp.SPECIALIZATION,
+    pw.TOTAL_ASSIGNMENTS,
+    pw.ACTIVE_ASSIGNMENTS,
+    pw.PENDING_ASSIGNMENTS
+FROM PROVIDER_WORKLOAD pw
+JOIN APP_USER u ON u.USER_ID = pw.PROVIDER_ID
+JOIN SERVICE_PROVIDER sp ON sp.PROVIDER_ID = pw.PROVIDER_ID
+JOIN ORGANISATION o ON o.ORG_ID = pw.ORG_ID
+ORDER BY pw.ACTIVE_ASSIGNMENTS DESC, u.NAME;
+
+
+-- ORGANISATION-WISE PAYMENT SUMMARY --
+-- ORGANISATION_PAYMENTS CTE payment status ebong amount organisation-wise aggregate kore.
+-- Main SELECT organisation name-er sathe paid, pending, refund summary dekhay.
+WITH ORGANISATION_PAYMENTS AS (
+    SELECT
+        os.ORG_ID,
+        COUNT(p.PAYMENT_ID) AS TOTAL_PAYMENTS,
+        SUM(CASE
+                WHEN UPPER(NVL(p.STATUS, 'Pending')) = 'PAID' THEN NVL(p.AMOUNT, 0)
+                ELSE 0
+            END) AS PAID_AMOUNT,
+        SUM(CASE
+                WHEN UPPER(NVL(p.STATUS, 'Pending')) IN ('PENDING', 'VERIFICATION PENDING') THEN 1
+                ELSE 0
+            END) AS OPEN_PAYMENTS,
+        SUM(CASE
+                WHEN UPPER(NVL(p.STATUS, 'Pending')) = 'REFUNDED' THEN NVL(p.AMOUNT, 0)
+                ELSE 0
+            END) AS REFUNDED_AMOUNT
+    FROM ORGANISATION_SERVICE os
+    LEFT JOIN PAYMENT p ON p.ORG_SER_ID = os.ORG_SER_ID
+    GROUP BY os.ORG_ID
+)
+SELECT
+    o.ORG_ID,
+    o.NAME AS ORGANISATION_NAME,
+    NVL(op.TOTAL_PAYMENTS, 0) AS TOTAL_PAYMENTS,
+    NVL(op.PAID_AMOUNT, 0) AS PAID_AMOUNT,
+    NVL(op.OPEN_PAYMENTS, 0) AS OPEN_PAYMENTS,
+    NVL(op.REFUNDED_AMOUNT, 0) AS REFUNDED_AMOUNT
+FROM ORGANISATION o
+LEFT JOIN ORGANISATION_PAYMENTS op ON op.ORG_ID = o.ORG_ID
+ORDER BY o.NAME;
 
 
 

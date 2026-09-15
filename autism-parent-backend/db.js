@@ -3,7 +3,7 @@ require("dotenv").config();
 
 const ORACLE_CLIENT_LIB_DIR =
     process.env.ORACLE_CLIENT_LIB_DIR ||
-    "D:\\ORACLE\\app\\oracle\\product\\11.2.0\\server\\bin";
+    "E:\\Oracle\\app\\oracle\\product\\11.2.0\\server\\bin";
 try {
     oracledb.initOracleClient({
         libDir: ORACLE_CLIENT_LIB_DIR
