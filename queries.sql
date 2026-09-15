@@ -416,7 +416,6 @@ ORDER BY pw.ACTIVE_ASSIGNMENTS DESC, u.NAME;
 
 
 -- ORGANISATION-WISE PAYMENT SUMMARY --
-
 -- ORGANISATION_PAYMENTS CTE payment status ebong amount organisation-wise aggregate kore.
 -- Main SELECT organisation name-er sathe paid, pending, refund summary dekhay.
 WITH ORGANISATION_PAYMENTS AS (
